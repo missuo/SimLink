@@ -242,7 +242,8 @@ final class StatusOverviewCell: UITableViewCell {
         current: CarrierDescriptor,
         selected: CarrierDescriptor,
         isCurrentTargetSelected: Bool,
-        routeSummary: String
+        modeSummary: String,
+        isModeAvailable: Bool
     ) {
         let modeText = status?.directoryModeString ?? "—"
         linkLabel.text = "\(slot.linkName) · \(modeText)"
@@ -296,7 +297,8 @@ final class StatusOverviewCell: UITableViewCell {
         arrowImageView.image = UIImage(systemName: symbolName, withConfiguration: config)
         arrowImageView.tintColor = isCurrentTargetSelected ? .systemGreen : .tertiaryLabel
 
-        routeLabel.text = routeSummary
+        routeLabel.text = modeSummary
+        routeLabel.textColor = (status == nil || isModeAvailable) ? .secondaryLabel : .systemOrange
     }
 }
 

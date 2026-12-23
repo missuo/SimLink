@@ -51,10 +51,20 @@
 "switch.status.pill.ready" = "連結正常";
 "switch.status.loading" = "正在讀取 %@ 的 %@…";
 
-"switch.route.dual_ready" = "雙通道就緒：worse_query 優先 · hotd0g 回退";
-"switch.route.dual_enabled" = "worse_query 已啟用 · hotd0g 回退";
-"switch.route.hotdog_only" = "hotd0g 通道 · worse_query 目前不可用";
-"switch.route.detecting" = "存取通道偵測中…";
+"switch.mode.detecting" = "目前模式：偵測中…";
+"switch.mode.direct" = "目前模式：無沙盒直寫（TrollStore）";
+"switch.mode.worse_query" = "目前模式：worse_query";
+"switch.mode.hotdog" = "目前模式：hotd0g";
+"switch.mode.unavailable_both" = "目前模式：不可用（worse_query 與 hotd0g 均無法執行）";
+"switch.mode.unavailable_hotdog_only" = "目前模式：不可用（worse_query 不支援，hotd0g 無法執行）";
+"switch.mode.unavailable_missing" = "目前模式：不可用（找不到 BundleLinks 目錄）";
+
+"mode.value.direct" = "無沙盒直寫（TrollStore）";
+"mode.value.worse_query" = "worse_query";
+"mode.value.hotdog" = "hotd0g";
+"mode.value.unavailable_both" = "不可用（兩種模式均無法執行）";
+"mode.value.unavailable_hotdog_only" = "不可用（hotd0g 無法執行）";
+"mode.value.unavailable_missing" = "不可用（目錄不存在）";
 
 "switch.autodetect.detecting" = "正在辨識目前行動數據卡…";
 "switch.autodetect.detected" = "目前行動數據卡：%@ · %@（自動辨識）";
@@ -153,7 +163,7 @@
 "diag.row.app_group" = "App Group";
 "diag.row.hotdog" = "hotd0g";
 "diag.row.hotdog_relay" = "hotd0g 標記";
-"diag.row.strategy" = "排程策略";
+"diag.row.active_mode" = "目前模式";
 "diag.row.access_error" = "存取錯誤";
 "diag.row.bundlelinks" = "BundleLinks";
 "diag.row.system" = "系統";

@@ -102,6 +102,7 @@ static void CSTestInspectAndLockedSwitch(void)
 
     CSWorkspaceStatus *initial = CSInspectWorkspace(w.links, CSCarrier1LinkName);
     CHECK(initial.accessReady, "inspect: access ready");
+    CHECK(initial.accessMode == CSAccessModeDirect, "inspect: direct host access mode");
     CHECK(initial.directoryMode == 0755, "inspect: initial directory mode 0755");
     CHECK(initial.linkKind == CSLinkKindSymbolicLink, "inspect: link kind is symbolic link");
     CHECK([initial.linkTarget isEqualToString:w.original], "inspect: initial link target");
@@ -263,6 +264,8 @@ static void CSTestManualBackupAndErrors(void)
     CSWorkspaceStatus *missingWorkspace = CSInspectWorkspace([w.root stringByAppendingPathComponent:@"none"], CSCarrier1LinkName);
     CHECK(!missingWorkspace.accessReady && !missingWorkspace.directoryExists,
           "missing workspace: reports unavailable");
+    CHECK(missingWorkspace.accessMode == CSAccessModeUnavailable,
+          "missing workspace: accessMode is unavailable");
     CHECK(missingWorkspace.accessError.length > 0, "missing workspace: has error text");
 
     CSOperationResult *badName = CSSwitchLink(w.links, CSCarrier1LinkName, w.cmcc, @"bad/name", NO);

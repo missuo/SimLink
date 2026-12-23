@@ -51,10 +51,20 @@
 "switch.status.pill.ready" = "链接正常";
 "switch.status.loading" = "正在读取 %@ 的 %@…";
 
-"switch.route.dual_ready" = "双通道就绪：worse_query 优先 · hotd0g 回退";
-"switch.route.dual_enabled" = "worse_query 已启用 · hotd0g 回退";
-"switch.route.hotdog_only" = "hotd0g 通道 · worse_query 当前不可用";
-"switch.route.detecting" = "访问通道检测中…";
+"switch.mode.detecting" = "当前模式：检测中…";
+"switch.mode.direct" = "当前模式：无沙盒直写（TrollStore）";
+"switch.mode.worse_query" = "当前模式：worse_query";
+"switch.mode.hotdog" = "当前模式：hotd0g";
+"switch.mode.unavailable_both" = "当前模式：不可用（worse_query 与 hotd0g 均无法运行）";
+"switch.mode.unavailable_hotdog_only" = "当前模式：不可用（worse_query 不可用，hotd0g 无法运行）";
+"switch.mode.unavailable_missing" = "当前模式：不可用（未找到 BundleLinks 目录）";
+
+"mode.value.direct" = "无沙盒直写（TrollStore）";
+"mode.value.worse_query" = "worse_query";
+"mode.value.hotdog" = "hotd0g";
+"mode.value.unavailable_both" = "不可用（两种模式均无法运行）";
+"mode.value.unavailable_hotdog_only" = "不可用（hotd0g 无法运行）";
+"mode.value.unavailable_missing" = "不可用（目录不存在）";
 
 "switch.autodetect.detecting" = "正在识别当前蜂窝数据卡…";
 "switch.autodetect.detected" = "当前蜂窝数据卡：%@ · %@（自动识别）";
@@ -153,7 +163,7 @@
 "diag.row.app_group" = "App Group";
 "diag.row.hotdog" = "hotd0g";
 "diag.row.hotdog_relay" = "hotd0g 标记";
-"diag.row.strategy" = "调度策略";
+"diag.row.active_mode" = "当前模式";
 "diag.row.access_error" = "访问错误";
 "diag.row.bundlelinks" = "BundleLinks";
 "diag.row.system" = "系统";

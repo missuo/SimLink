@@ -51,10 +51,20 @@
 "switch.status.pill.ready" = "Linked";
 "switch.status.loading" = "Reading %@ (%@)…";
 
-"switch.route.dual_ready" = "Dual route ready: worse_query → hotd0g";
-"switch.route.dual_enabled" = "worse_query enabled · hotd0g fallback";
-"switch.route.hotdog_only" = "hotd0g route · worse_query unavailable";
-"switch.route.detecting" = "Checking access route…";
+"switch.mode.detecting" = "Mode: Detecting…";
+"switch.mode.direct" = "Mode: Direct (No-Sandbox / TrollStore)";
+"switch.mode.worse_query" = "Mode: worse_query";
+"switch.mode.hotdog" = "Mode: hotd0g";
+"switch.mode.unavailable_both" = "Mode: Unavailable (worse_query & hotd0g both failed)";
+"switch.mode.unavailable_hotdog_only" = "Mode: Unavailable (worse_query unsupported, hotd0g failed)";
+"switch.mode.unavailable_missing" = "Mode: Unavailable (BundleLinks not found)";
+
+"mode.value.direct" = "Direct (No-Sandbox)";
+"mode.value.worse_query" = "worse_query";
+"mode.value.hotdog" = "hotd0g";
+"mode.value.unavailable_both" = "Unavailable (both failed)";
+"mode.value.unavailable_hotdog_only" = "Unavailable (hotd0g failed)";
+"mode.value.unavailable_missing" = "Unavailable (folder missing)";
 
 "switch.autodetect.detecting" = "Detecting active cellular data SIM…";
 "switch.autodetect.detected" = "Active data SIM: %@ · %@ (auto-detected)";
@@ -153,7 +163,7 @@
 "diag.row.app_group" = "App Group";
 "diag.row.hotdog" = "hotd0g";
 "diag.row.hotdog_relay" = "hotd0g Relay";
-"diag.row.strategy" = "Strategy";
+"diag.row.active_mode" = "Active Mode";
 "diag.row.access_error" = "Access Error";
 "diag.row.bundlelinks" = "BundleLinks";
 "diag.row.system" = "System";

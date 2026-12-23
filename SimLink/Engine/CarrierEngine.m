@@ -3,12 +3,17 @@
 #import "WQAccessSafety.h"
 #import "WQHotdog.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+typedef struct __SecTask *CSSecTaskRef;
+extern CSSecTaskRef SecTaskCreateFromSelf(CFAllocatorRef allocator);
+extern CFTypeRef SecTaskCopyValueForEntitlement(CSSecTaskRef task, CFStringRef entitlement, CFErrorRef *error);
 
 NSString * const CSCarrierBundleLinksPath = @"/private/var/mobile/Library/Carrier Bundles/BundleLinks";
 NSString * const CSCarrier1LinkName = @"Carrier1Bundle.bundle";
@@ -126,6 +131,66 @@ static NSDictionary<NSString *, NSNumber *> *_Nullable CSIdentity(NSString *path
     return wq_item_identity(path);
 }
 
+static BOOL CSHasNoSandboxEntitlement(void)
+{
+    static BOOL hasNoSandbox = NO;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CSSecTaskRef task = SecTaskCreateFromSelf(kCFAllocatorDefault);
+        if (!task) return;
+        CFTypeRef value = SecTaskCopyValueForEntitlement(task, CFSTR("com.apple.private.security.no-sandbox"), NULL);
+        if (value) {
+            if (CFGetTypeID(value) == CFBooleanGetTypeID()) {
+                hasNoSandbox = CFBooleanGetValue((CFBooleanRef)value);
+            }
+            CFRelease(value);
+        }
+        CFRelease(task);
+    });
+    return hasNoSandbox;
+}
+
+/// Probes whether `directory` can be opened directly without invoking wq_grant.
+/// The first observation per canonical path is cached because once a sandbox
+/// extension is consumed in-process, subsequent direct opendir() calls succeed.
+static BOOL CSDirectoryRequiresSandboxEscape(NSString *directory)
+{
+    if (CSHasNoSandboxEntitlement()) return NO;
+    static NSMutableDictionary<NSString *, NSNumber *> *escapeNeededByPath;
+    static NSLock *probeLock;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        escapeNeededByPath = [NSMutableDictionary dictionary];
+        probeLock = [NSLock new];
+    });
+
+    [probeLock lock];
+    NSNumber *cached = escapeNeededByPath[directory];
+    [probeLock unlock];
+    if (cached != nil) return cached.boolValue;
+
+    BOOL requiresEscape = NO;
+    DIR *dir = opendir(directory.fileSystemRepresentation);
+    if (dir != NULL) {
+        closedir(dir);
+        requiresEscape = NO;
+    } else if (CSIsDenied(errno)) {
+        requiresEscape = YES;
+    } else {
+        // ENOENT or another error: don't cache yet so a later check retries.
+        return NO;
+    }
+
+    [probeLock lock];
+    if (escapeNeededByPath[directory] == nil) {
+        escapeNeededByPath[directory] = @(requiresEscape);
+    } else {
+        requiresEscape = escapeNeededByPath[directory].boolValue;
+    }
+    [probeLock unlock];
+    return requiresEscape;
+}
+
 static CSWorkspaceStatus *CSBaseStatus(NSString *directoryPath, NSString *linkName)
 {
     CSWorkspaceStatus *status = [CSWorkspaceStatus new];
@@ -151,6 +216,8 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
         status.accessError = CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名");
         return status;
     }
+
+    BOOL requiresEscape = CSDirectoryRequiresSandboxEscape(directory);
 
     struct stat directoryStat;
     if (!CSLstat(directory, &directoryStat)) {
@@ -235,6 +302,15 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
     status.backups = backups;
     status.hotdogStatus = wq_hotdog_status() ?: @"unknown";
     status.hotdogCarrierState = (NSInteger)wq_hotdog_carrier_state();
+    if (!status.accessReady) {
+        status.accessMode = CSAccessModeUnavailable;
+    } else if (!requiresEscape || CSHasNoSandboxEntitlement()) {
+        status.accessMode = CSAccessModeDirect;
+    } else if ([status.hotdogStatus hasPrefix:@"active ("] || !status.worseQueryAvailable) {
+        status.accessMode = CSAccessModeHotdog;
+    } else {
+        status.accessMode = CSAccessModeWorseQuery;
+    }
     return status;
 }
 

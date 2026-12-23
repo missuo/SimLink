@@ -165,6 +165,11 @@ final class DiagnosticsViewController: UITableViewController {
             ))
 
             cRows.append(RowData(
+                key: L10n.tr("diag.row.active_mode"),
+                value: store.activeModeValue,
+                tint: store.isActiveModeAvailable ? .systemGreen : .systemOrange
+            ))
+            cRows.append(RowData(
                 key: L10n.tr("diag.row.worse_query"),
                 value: status.worseQueryAvailable ? L10n.tr("diag.value.available") : L10n.tr("diag.value.unavailable"),
                 tint: status.worseQueryAvailable ? .systemGreen : .secondaryLabel
@@ -185,10 +190,6 @@ final class DiagnosticsViewController: UITableViewController {
                 key: L10n.tr("diag.row.hotdog_relay"),
                 value: carrierStateText(status.hotdogCarrierState),
                 tint: status.accessReady ? .systemGreen : .systemOrange
-            ))
-            cRows.append(RowData(
-                key: L10n.tr("diag.row.strategy"),
-                value: L10n.tr("diag.value.strategy")
             ))
             if let error = status.accessError, !error.isEmpty {
                 cRows.append(RowData(

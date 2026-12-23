@@ -28,7 +28,7 @@ final class SimLinkUITests: XCTestCase {
     func testSwitchFlowWithDemoData() {
         let app = launchApp(arguments: ["--demo-ready"])
 
-        XCTAssertTrue(app.staticTexts["route-summary"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["当前模式：worse_query"].waitForExistence(timeout: 8))
         let cmcc = app.cells["target-cmcc"]
         XCTAssertTrue(scrollUntilHittable(cmcc, in: app))
         cmcc.tap()
@@ -106,6 +106,7 @@ final class SimLinkUITests: XCTestCase {
         let app = launchApp(arguments: ["--demo-needs-access"])
 
         XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["当前模式：不可用（worse_query 与 hotd0g 均无法运行）"].exists)
         app.tabBars.buttons["tab-diagnostics"].tap()
         XCTAssertTrue(app.navigationBars["诊断"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["文件访问"].exists)
@@ -229,7 +230,7 @@ final class SimLinkUITests: XCTestCase {
         let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup"], language: "en")
 
         XCTAssertTrue(app.navigationBars["SimLink"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["Dual route ready: worse_query → hotd0g"].exists)
+        XCTAssertTrue(app.staticTexts["Mode: worse_query"].exists)
 
         app.tabBars.buttons["tab-backups"].tap()
         XCTAssertTrue(app.navigationBars["Backups"].waitForExistence(timeout: 4))

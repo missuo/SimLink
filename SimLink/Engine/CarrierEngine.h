@@ -21,6 +21,13 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
     CSLinkKindOther,
 };
 
+typedef NS_ENUM(NSInteger, CSAccessMode) {
+    CSAccessModeUnavailable = 0,
+    CSAccessModeDirect,
+    CSAccessModeWorseQuery,
+    CSAccessModeHotdog,
+};
+
 @interface CSBackupItem : NSObject
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, copy) NSString *target;
@@ -35,6 +42,7 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
 @property (nonatomic, assign) BOOL directoryExists;
 @property (nonatomic, assign) BOOL directoryReadable;
 @property (nonatomic, assign) BOOL accessReady;
+@property (nonatomic, assign) CSAccessMode accessMode;
 @property (nonatomic, copy, nullable) NSString *accessError;
 @property (nonatomic, copy) NSString *directoryModeString;
 @property (nonatomic, assign) unsigned int directoryMode;

@@ -437,14 +437,51 @@ final class SimLinkStore {
         return L10n.tr("switch.access.message.denied")
     }
 
-    var accessRouteSummary: String {
-        guard let status else { return L10n.tr("switch.route.detecting") }
-        if status.worseQueryAvailable {
-            return status.accessReady
-                ? L10n.tr("switch.route.dual_ready")
-                : L10n.tr("switch.route.dual_enabled")
+    var activeModeSummary: String {
+        guard let status else { return L10n.tr("switch.mode.detecting") }
+        switch status.accessMode {
+        case .direct:
+            return L10n.tr("switch.mode.direct")
+        case .worseQuery:
+            return L10n.tr("switch.mode.worse_query")
+        case .hotdog:
+            return L10n.tr("switch.mode.hotdog")
+        case .unavailable:
+            if !status.directoryExists {
+                return L10n.tr("switch.mode.unavailable_missing")
+            }
+            return status.worseQueryAvailable
+                ? L10n.tr("switch.mode.unavailable_both")
+                : L10n.tr("switch.mode.unavailable_hotdog_only")
+        @unknown default:
+            return L10n.tr("switch.mode.unavailable_both")
         }
-        return L10n.tr("switch.route.hotdog_only")
+    }
+
+    var activeModeValue: String {
+        guard let status else { return L10n.tr("diag.value.loading") }
+        switch status.accessMode {
+        case .direct:
+            return L10n.tr("mode.value.direct")
+        case .worseQuery:
+            return L10n.tr("mode.value.worse_query")
+        case .hotdog:
+            return L10n.tr("mode.value.hotdog")
+        case .unavailable:
+            if !status.directoryExists {
+                return L10n.tr("mode.value.unavailable_missing")
+            }
+            return status.worseQueryAvailable
+                ? L10n.tr("mode.value.unavailable_both")
+                : L10n.tr("mode.value.unavailable_hotdog_only")
+        @unknown default:
+            return L10n.tr("mode.value.unavailable_both")
+        }
+    }
+
+    var isActiveModeAvailable: Bool {
+        guard let status else { return false }
+        return status.accessMode != .unavailable
     }
 
     var switchConfirmationMessage: String {
@@ -1027,6 +1064,7 @@ final class SimLinkStore {
         lines.append("dataServiceIdentifier: \(telephonyInfo.dataServiceIdentifier ?? "—")")
         if let status {
             lines.append("accessReady: \(status.accessReady)")
+            lines.append("accessMode: \(Self.accessModeIdentifier(status.accessMode))")
             lines.append("directoryMode: \(status.directoryModeString)")
             if let attributes = try? FileManager.default.attributesOfItem(atPath: CSCarrierBundleLinksPath),
                let owner = attributes[.ownerAccountID] as? NSNumber {
@@ -1125,6 +1163,16 @@ final class SimLinkStore {
         )
     }
 
+    private static func accessModeIdentifier(_ mode: CSAccessMode) -> String {
+        switch mode {
+        case .direct: return "direct"
+        case .worseQuery: return "worse_query"
+        case .hotdog: return "hotd0g"
+        case .unavailable: return "unavailable"
+        @unknown default: return "unavailable"
+        }
+    }
+
     private static func linkKindIdentifier(_ kind: CSLinkKind) -> String {
         switch kind {
         case .missing: return "missing"
@@ -1154,6 +1202,17 @@ final class SimLinkStore {
         status.directoryExists = true
         status.directoryReadable = !needsAccess
         status.accessReady = !needsAccess
+        let args = ProcessInfo.processInfo.arguments
+        if needsAccess {
+            status.accessMode = .unavailable
+        } else if args.contains("--demo-direct") {
+            status.accessMode = .direct
+        } else if args.contains("--demo-hotdog") {
+            status.accessMode = .hotdog
+            status.hotdogStatus = "active (BundleLinks)"
+        } else {
+            status.accessMode = .worseQuery
+        }
         status.directoryMode = 0o755
         status.directoryModeString = "0755"
         status.linkKind = needsAccess ? .other : .symbolicLink

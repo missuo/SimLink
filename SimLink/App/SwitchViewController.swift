@@ -283,7 +283,8 @@ final class SwitchViewController: UITableViewController {
                     current: store.currentDescriptor,
                     selected: store.selectedDescriptor,
                     isCurrentTargetSelected: store.isCurrentTargetSelected,
-                    routeSummary: store.accessRouteSummary
+                    modeSummary: store.activeModeSummary,
+                    isModeAvailable: store.isActiveModeAvailable
                 )
                 return cell
             } else {
