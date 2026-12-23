@@ -37,11 +37,14 @@
 
 ## 安装版本怎么选
 
+前往 [GitHub Releases](https://github.com/missuo/SimLink/releases/latest) 下载最新的未签名 / 自签用 arm64 安装包：
+
 | 安装包 | 适用场景 | 安装方式 |
 | --- | --- | --- |
 | `SimLink.ipa` | 标准版（优先 `worse_query`，失败回退 `hotd0g`） | 用 AltStore / SideStore / Sideloadly 保留 App Group 签名安装 |
 | `SimLink-hotd0g-only.ipa` | 签名器无法授权 App Group 时使用（仅走 `hotd0g`） | 普通自签安装 |
 | `SimLink-trollstore.tipa` | TrollStore 设备（无沙盒直写） | 仅通过 TrollStore 安装，不要普通自签 |
+| `SimLink-unsigned.ipa` | 纯未签名版（不含 `_CodeSignature`） | 适合配合自定义签名工具或自有证书手动签名 |
 
 **系统兼容**：iOS 26–27 可用 `worse_query` / `hotd0g`；iOS 15–18 请使用 TrollStore 版。最低支持 iOS 15.0（arm64）。
 
@@ -74,6 +77,7 @@ xcodegen generate
 - `dist/SimLink.ipa`
 - `dist/SimLink-hotd0g-only.ipa`
 - `dist/SimLink-trollstore.tipa`
+- `dist/SimLink-unsigned.ipa`
 
 ## 致谢与许可证
 

@@ -13,6 +13,31 @@ jobs:
     name: Host engine tests
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run host tests
         run: bash Scripts/test_host.sh
+
+  build-ipa:
+    name: Build arm64 IPAs
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+      - name: Build IPAs
+        run: bash Scripts/build_ipa.sh
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: SimLink-IPAs
+          path: |
+            dist/SimLink.ipa
+            dist/SimLink-hotd0g-only.ipa
+            dist/SimLink-trollstore.tipa
+            dist/SimLink-unsigned.ipa
+            dist/SHA256SUMS.txt
+            dist/BUILD-INFO.txt
+          if-no-files-found: error

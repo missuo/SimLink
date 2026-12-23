@@ -37,11 +37,14 @@ A simple native iOS tool to switch a SIM slot's carrier bundle symlink (`Carrier
 
 ## Which Build to Install
 
+Download the latest unsigned / ad-hoc arm64 packages from [GitHub Releases](https://github.com/missuo/SimLink/releases/latest):
+
 | Package | When to use | How to install |
 | --- | --- | --- |
 | `SimLink.ipa` | Standard build (tries `worse_query`, falls back to `hotd0g`) | Sideload with AltStore / SideStore / Sideloadly with App Group enabled |
 | `SimLink-hotd0g-only.ipa` | Sideloaders that cannot sign App Groups (`hotd0g` only) | Sideload normally |
 | `SimLink-trollstore.tipa` | TrollStore devices (direct no-sandbox access) | Install with TrollStore only |
+| `SimLink-unsigned.ipa` | Raw unsigned IPA (no `_CodeSignature`) | Sign with your own certificate / signing tool |
 
 **Compatibility:** iOS 26–27 via `worse_query` / `hotd0g`; iOS 15–18 requires the TrollStore build. Minimum deployment target: iOS 15.0 (arm64).
 
@@ -74,6 +77,7 @@ Built packages are written to `dist/`:
 - `dist/SimLink.ipa`
 - `dist/SimLink-hotd0g-only.ipa`
 - `dist/SimLink-trollstore.tipa`
+- `dist/SimLink-unsigned.ipa`
 
 ## Credits & License
 
