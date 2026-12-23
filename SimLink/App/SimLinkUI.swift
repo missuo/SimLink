@@ -913,6 +913,13 @@ final class LogViewerCell: UITableViewCell {
     static let reuseID = "LogViewerCell"
 
     private let textView = UITextView()
+    private let dividerH = UIView()
+    private let dividerV = UIView()
+    let copyButton = UIButton(type: .system)
+    let shareButton = UIButton(type: .system)
+
+    var onCopy: (() -> Void)?
+    var onShare: ((UIView) -> Void)?
 
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
@@ -923,25 +930,103 @@ final class LogViewerCell: UITableViewCell {
         textView.isSelectable = true
         textView.isScrollEnabled = true
         textView.backgroundColor = .clear
-        textView.font = UIFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        textView.font = UIFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
         textView.textColor = .secondaryLabel
-        textView.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        textView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
         textView.translatesAutoresizingMaskIntoConstraints = false
 
+        let pixel = 1.0 / UIScreen.main.scale
+        dividerH.backgroundColor = .separator
+        dividerH.translatesAutoresizingMaskIntoConstraints = false
+
+        dividerV.backgroundColor = .separator
+        dividerV.translatesAutoresizingMaskIntoConstraints = false
+
+        copyButton.accessibilityIdentifier = "log-copy-button"
+        copyButton.translatesAutoresizingMaskIntoConstraints = false
+        copyButton.addTarget(self, action: #selector(handleCopy), for: .touchUpInside)
+
+        shareButton.accessibilityIdentifier = "log-share-button"
+        shareButton.translatesAutoresizingMaskIntoConstraints = false
+        shareButton.addTarget(self, action: #selector(handleShare), for: .touchUpInside)
+
+        let actionBar = UIView()
+        actionBar.translatesAutoresizingMaskIntoConstraints = false
+        actionBar.addSubview(copyButton)
+        actionBar.addSubview(dividerV)
+        actionBar.addSubview(shareButton)
+
         contentView.addSubview(textView)
+        contentView.addSubview(dividerH)
+        contentView.addSubview(actionBar)
+
         NSLayoutConstraint.activate([
             textView.topAnchor.constraint(equalTo: contentView.topAnchor),
-            textView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
             textView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             textView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            textView.heightAnchor.constraint(equalToConstant: 220),
+            textView.heightAnchor.constraint(equalToConstant: 190),
+
+            dividerH.topAnchor.constraint(equalTo: textView.bottomAnchor),
+            dividerH.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            dividerH.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            dividerH.heightAnchor.constraint(equalToConstant: pixel),
+
+            actionBar.topAnchor.constraint(equalTo: dividerH.bottomAnchor),
+            actionBar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            actionBar.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            actionBar.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
+            actionBar.heightAnchor.constraint(equalToConstant: 48),
+
+            dividerV.centerXAnchor.constraint(equalTo: actionBar.centerXAnchor),
+            dividerV.topAnchor.constraint(equalTo: actionBar.topAnchor, constant: 10),
+            dividerV.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor, constant: -10),
+            dividerV.widthAnchor.constraint(equalToConstant: pixel),
+
+            copyButton.leadingAnchor.constraint(equalTo: actionBar.leadingAnchor),
+            copyButton.trailingAnchor.constraint(equalTo: dividerV.leadingAnchor),
+            copyButton.topAnchor.constraint(equalTo: actionBar.topAnchor),
+            copyButton.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor),
+
+            shareButton.leadingAnchor.constraint(equalTo: dividerV.trailingAnchor),
+            shareButton.trailingAnchor.constraint(equalTo: actionBar.trailingAnchor),
+            shareButton.topAnchor.constraint(equalTo: actionBar.topAnchor),
+            shareButton.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor),
         ])
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func configure(text: String) {
-        textView.text = text.isEmpty ? L10n.tr("diag.log.empty") : text
+    func configure(text: String, hasLog: Bool, copied: Bool) {
+        textView.text = hasLog ? text : L10n.tr("diag.log.empty")
+
+        var copyConfig = UIButton.Configuration.plain()
+        copyConfig.baseForegroundColor = hasLog ? (copied ? .systemGreen : .systemBlue) : .tertiaryLabel
+        copyConfig.image = UIImage(
+            systemName: copied ? "checkmark" : "doc.on.doc",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        )
+        copyConfig.imagePadding = 6
+        var copyTitle = AttributedString(copied ? L10n.tr("diag.log.copied") : L10n.tr("diag.log.copy"))
+        copyTitle.font = SimLinkFont.preferred(.subheadline, weight: .medium)
+        copyConfig.attributedTitle = copyTitle
+        copyButton.configuration = copyConfig
+        copyButton.isEnabled = hasLog
+
+        var shareConfig = UIButton.Configuration.plain()
+        shareConfig.baseForegroundColor = hasLog ? .systemBlue : .tertiaryLabel
+        shareConfig.image = UIImage(
+            systemName: "square.and.arrow.up",
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        )
+        shareConfig.imagePadding = 6
+        var shareTitle = AttributedString(L10n.tr("diag.log.share"))
+        shareTitle.font = SimLinkFont.preferred(.subheadline, weight: .medium)
+        shareConfig.attributedTitle = shareTitle
+        shareButton.configuration = shareConfig
+        shareButton.isEnabled = hasLog
     }
+
+    @objc private func handleCopy() { onCopy?() }
+    @objc private func handleShare() { onShare?(shareButton) }
 }

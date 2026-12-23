@@ -189,6 +189,13 @@
 "diag.footer.channels" = "标准版内嵌 worse_query 与 hotd0g 两条访问链：worse_query 需要签名带 App Group，优先；失败时自动用 hotd0g。hotd0g 在 iOS 18 / 27 需要选一个“我的 iPhone”中的文件夹作为 FileProvider 中转。TrollStore 版使用 no-sandbox，不需要中转。";
 "diag.footer.privacy" = "诊断内容只在本机生成，不会自动上传。";
 "diag.log.empty" = "（暂无日志）";
+"diag.log.copy" = "复制日志";
+"diag.log.copied" = "已复制日志";
+"diag.log.share" = "分享日志";
+"diag.log.view_full" = "查看完整日志";
+"diag.log.lines" = "共 %d 行";
+"diag.log.detail_title" = "访问日志";
+"diag.log.find" = "搜索日志";
 
 /* Operation Summary Sheet */
 "summary.switched.title" = "切换完成";

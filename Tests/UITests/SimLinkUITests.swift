@@ -111,6 +111,20 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["文件访问"].exists)
         XCTAssertTrue(app.buttons["diagnostics-copy-button"].exists)
 
+        let copyLogButton = app.buttons["log-copy-button"]
+        XCTAssertTrue(scrollUntilHittable(copyLogButton, in: app))
+        XCTAssertTrue(app.buttons["log-share-button"].exists)
+        copyLogButton.tap()
+        XCTAssertTrue(app.buttons["log-copy-button"].label.contains("已复制日志") || app.staticTexts["已复制日志"].waitForExistence(timeout: 2))
+
+        let viewFullLog = app.cells["log-view-full-row"]
+        XCTAssertTrue(scrollUntilHittable(viewFullLog, in: app))
+        viewFullLog.tap()
+        XCTAssertTrue(app.navigationBars["访问日志"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["log-detail-copy-button"].exists)
+        XCTAssertTrue(app.buttons["log-detail-share-button"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
         app.tabBars.buttons["tab-switch"].tap()
         XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 3))
     }

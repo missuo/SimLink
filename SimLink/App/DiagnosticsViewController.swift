@@ -34,6 +34,7 @@ final class DiagnosticsViewController: UITableViewController {
     private let store: SimLinkStore
     private var observationID: UUID?
     private var copiedRecently = false
+    private var logCopiedRecently = false
 
     private var statusRows: [RowData] = []
     private var channelRows: [RowData] = []
@@ -258,9 +259,41 @@ final class DiagnosticsViewController: UITableViewController {
     }
 
     @objc private func handleShare() {
-        let activity = UIActivityViewController(activityItems: [store.diagnosticsText], applicationActivities: nil)
+        let text = store.diagnosticsText
+        let item: Any = store.makeExportFileURL(prefix: "SimLink-Diagnostics", content: text) ?? text
+        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
         activity.popoverPresentationController?.barButtonItem = shareBarItem
         present(activity, animated: true)
+    }
+
+    private func handleCopyLog() {
+        let log = store.fullAccessLog
+        guard !log.isEmpty else { return }
+        UIPasteboard.general.string = log
+        Haptics.success()
+        logCopiedRecently = true
+        reloadLogSection()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            guard let self else { return }
+            self.logCopiedRecently = false
+            self.reloadLogSection()
+        }
+    }
+
+    private func handleShareLog(sourceView: UIView) {
+        let log = store.fullAccessLog
+        guard !log.isEmpty else { return }
+        let item: Any = store.makeExportFileURL(prefix: "SimLink-Log", content: log) ?? log
+        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        activity.popoverPresentationController?.sourceView = sourceView
+        activity.popoverPresentationController?.sourceRect = sourceView.bounds
+        present(activity, animated: true)
+    }
+
+    private func reloadLogSection() {
+        UIView.performWithoutAnimation {
+            tableView.reloadRows(at: [IndexPath(row: 0, section: Section.log.rawValue)], with: .none)
+        }
     }
 
     private func linkKindText(_ kind: CSLinkKind) -> String {
@@ -295,7 +328,7 @@ final class DiagnosticsViewController: UITableViewController {
         case .channels: return channelRows.count
         case .environment: return environmentRows.count
         case .actions: return 2
-        case .log: return 1
+        case .log: return 2
         }
     }
 
@@ -343,6 +376,7 @@ final class DiagnosticsViewController: UITableViewController {
         case .actions:
             let cell = tableView.dequeueReusableCell(withIdentifier: "ActionCell", for: indexPath)
             cell.backgroundColor = .secondarySystemGroupedBackground
+            cell.accessoryType = .none
             var config = cell.defaultContentConfiguration()
             if indexPath.row == 0 {
                 config.text = store.isRefreshing ? L10n.tr("diag.action.rechecking") : L10n.tr("diag.action.recheck")
@@ -363,20 +397,57 @@ final class DiagnosticsViewController: UITableViewController {
             return cell
 
         case .log:
-            let cell = tableView.dequeueReusableCell(withIdentifier: LogViewerCell.reuseID, for: indexPath) as! LogViewerCell
-            cell.configure(text: store.logTail)
-            return cell
+            if indexPath.row == 0 {
+                let cell = tableView.dequeueReusableCell(withIdentifier: LogViewerCell.reuseID, for: indexPath) as! LogViewerCell
+                let log = store.fullAccessLog
+                cell.configure(text: store.logTail, hasLog: !log.isEmpty, copied: logCopiedRecently)
+                cell.onCopy = { [weak self] in
+                    self?.handleCopyLog()
+                }
+                cell.onShare = { [weak self] sourceView in
+                    self?.handleShareLog(sourceView: sourceView)
+                }
+                return cell
+            } else {
+                let cell = tableView.dequeueReusableCell(withIdentifier: "ActionCell", for: indexPath)
+                cell.backgroundColor = .secondarySystemGroupedBackground
+                cell.accessoryType = .disclosureIndicator
+                var config = cell.defaultContentConfiguration()
+                config.text = L10n.tr("diag.log.view_full")
+                config.textProperties.font = SimLinkFont.preferred(.body, weight: .regular)
+                config.textProperties.color = .systemBlue
+                let lines = store.accessLogLineCount
+                if lines > 0 {
+                    config.secondaryText = L10n.tr("diag.log.lines", lines)
+                    config.secondaryTextProperties.color = .secondaryLabel
+                    config.secondaryTextProperties.font = SimLinkFont.preferred(.footnote, weight: .regular)
+                }
+                cell.contentConfiguration = config
+                cell.accessibilityIdentifier = "log-view-full-row"
+                cell.accessibilityTraits = [.button]
+                return cell
+            }
         }
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard Section(rawValue: indexPath.section) == .actions else { return }
-        if indexPath.row == 0 {
-            Haptics.light()
-            store.refresh()
-        } else {
-            store.requestFolderPicker()
+        guard let sec = Section(rawValue: indexPath.section) else { return }
+        switch sec {
+        case .actions:
+            if indexPath.row == 0 {
+                Haptics.light()
+                store.refresh()
+            } else {
+                store.requestFolderPicker()
+            }
+        case .log:
+            if indexPath.row == 1 {
+                let detail = LogDetailViewController(store: store)
+                navigationController?.pushViewController(detail, animated: true)
+            }
+        default:
+            break
         }
     }
 }

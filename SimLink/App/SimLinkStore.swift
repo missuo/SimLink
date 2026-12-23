@@ -959,8 +959,59 @@ final class SimLinkStore {
         return "\(version) (\(build))"
     }
 
+    var fullAccessLog: String {
+        let live = wq_log_text()
+        if !live.isEmpty { return live }
+        #if DEBUG
+        if isDemoMode {
+            let group = status?.appGroupIdentifier ?? "group.com.aaron.carrierswitch"
+            let ready = status?.accessReady ?? false
+            if ready {
+                return """
+                [wqfiles] App group: \(group)
+                [wqfiles] route: auto (worse_query -> hotd0g)
+                [wqfiles] wq_grant: /private/var/mobile/Library/Carrier Bundles/BundleLinks -> worse_query OK
+                [wqfiles] inspect: Carrier1Bundle.bundle -> \(statusBySlot[1]?.linkTarget ?? "—")
+                [wqfiles] inspect: Carrier2Bundle.bundle -> \(statusBySlot[2]?.linkTarget ?? "—")
+                [wqfiles] dir mode: \(status?.directoryModeString ?? "0755") · backups: \(status?.backups.count ?? 0)
+                [wqfiles] hotd0g carrier state: ready (demo)
+                """
+            } else {
+                return """
+                [wqfiles] App group: \(group)
+                [wqfiles] route: auto (worse_query -> hotd0g)
+                [wqfiles] wq_grant: worse_query refused; falling back to hotd0g
+                [wqfiles] hotd0g: no FileProvider carrier selected
+                [wqfiles] inspect: EPERM reading /private/var/mobile/Library/Carrier Bundles/BundleLinks
+                """
+            }
+        }
+        #endif
+        return ""
+    }
+
     var logTail: String {
-        String(wq_log_text().suffix(6500))
+        String(fullAccessLog.suffix(6500))
+    }
+
+    var accessLogLineCount: Int {
+        let text = fullAccessLog
+        guard !text.isEmpty else { return 0 }
+        return text.components(separatedBy: .newlines).count
+    }
+
+    func makeExportFileURL(prefix: String, content: String) -> URL? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let fileName = "\(prefix)-\(formatter.string(from: Date())).txt"
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+        do {
+            try content.write(to: url, atomically: true, encoding: .utf8)
+            return url
+        } catch {
+            return nil
+        }
     }
 
     var diagnosticsText: String {
@@ -1006,7 +1057,7 @@ final class SimLinkStore {
         }
         lines.append("")
         lines.append("— Access log (tail) —")
-        let log = wq_log_text()
+        let log = fullAccessLog
         if log.isEmpty {
             lines.append("(empty)")
         } else {

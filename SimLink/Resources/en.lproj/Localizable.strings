@@ -189,6 +189,13 @@
 "diag.footer.channels" = "The standard build embeds worse_query (preferred when signed with App Group) and falls back to hotd0g (requires a folder under On My iPhone as a FileProvider relay on iOS 18/27). TrollStore uses no-sandbox directly.";
 "diag.footer.privacy" = "Diagnostics are generated locally and never uploaded.";
 "diag.log.empty" = "(No log entries yet)";
+"diag.log.copy" = "Copy Log";
+"diag.log.copied" = "Log Copied";
+"diag.log.share" = "Share Log";
+"diag.log.view_full" = "View Full Log";
+"diag.log.lines" = "%d lines";
+"diag.log.detail_title" = "Access Log";
+"diag.log.find" = "Find in Log";
 
 /* Operation Summary Sheet */
 "summary.switched.title" = "Switch Complete";

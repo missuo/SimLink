@@ -189,6 +189,13 @@
 "diag.footer.channels" = "標準版內建 worse_query 與 hotd0g 兩條存取通道：worse_query 需要簽名含 App Group 並優先使用；失敗時自動回退 hotd0g。hotd0g 在 iOS 18 / 27 需選擇一個「我的 iPhone」中的資料夾作為 FileProvider 中繼。TrollStore 版使用 no-sandbox，不需中繼。";
 "diag.footer.privacy" = "診斷內容僅在本機產生，不會自動上傳。";
 "diag.log.empty" = "（暫無日誌）";
+"diag.log.copy" = "拷貝日誌";
+"diag.log.copied" = "已拷貝日誌";
+"diag.log.share" = "分享日誌";
+"diag.log.view_full" = "檢視完整日誌";
+"diag.log.lines" = "共 %d 行";
+"diag.log.detail_title" = "存取日誌";
+"diag.log.find" = "搜尋日誌";
 
 /* Operation Summary Sheet */
 "summary.switched.title" = "切換完成";
