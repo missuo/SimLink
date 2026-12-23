@@ -15,13 +15,6 @@ final class SwitchViewController: UITableViewController {
     private var activeSections: [Section] = []
     private var didAutoScrollDemo = false
 
-    private lazy var refreshBarItem = UIBarButtonItem(
-        image: UIImage(systemName: "arrow.clockwise"),
-        style: .plain,
-        target: self,
-        action: #selector(handleRefreshTapped)
-    )
-
     init(store: SimLinkStore) {
         self.store = store
         super.init(style: .insetGrouped)
@@ -38,7 +31,6 @@ final class SwitchViewController: UITableViewController {
         super.viewDidLoad()
         navigationItem.title = L10n.tr("app.name")
         navigationItem.largeTitleDisplayMode = .always
-        navigationItem.rightBarButtonItem = refreshBarItem
 
         tableView.backgroundColor = .systemGroupedBackground
         tableView.cellLayoutMarginsFollowReadableWidth = true
@@ -97,23 +89,11 @@ final class SwitchViewController: UITableViewController {
 
     private func syncUI() {
         rebuildSections()
-        updateNavBarRefreshState()
         if !store.isRefreshing, refreshControl?.isRefreshing == true {
             refreshControl?.endRefreshing()
         }
         UIView.performWithoutAnimation {
             tableView.reloadData()
-        }
-    }
-
-    private func updateNavBarRefreshState() {
-        if store.isRefreshing {
-            let spinner = UIActivityIndicatorView(style: .medium)
-            spinner.startAnimating()
-            navigationItem.rightBarButtonItem = UIBarButtonItem(customView: spinner)
-        } else {
-            refreshBarItem.isEnabled = !store.isWorking
-            navigationItem.rightBarButtonItem = refreshBarItem
         }
     }
 
@@ -123,11 +103,6 @@ final class SwitchViewController: UITableViewController {
     }
 
     // MARK: - Actions
-
-    @objc private func handleRefreshTapped() {
-        Haptics.light()
-        store.refresh()
-    }
 
     @objc private func handlePullRefresh() {
         store.refresh()

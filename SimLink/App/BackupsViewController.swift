@@ -12,13 +12,6 @@ final class BackupsViewController: UITableViewController {
     private var observationID: UUID?
     private var activeSections: [Section] = []
 
-    private lazy var refreshBarItem = UIBarButtonItem(
-        image: UIImage(systemName: "arrow.clockwise"),
-        style: .plain,
-        target: self,
-        action: #selector(handleRefresh)
-    )
-
     init(store: SimLinkStore) {
         self.store = store
         super.init(style: .insetGrouped)
@@ -35,7 +28,6 @@ final class BackupsViewController: UITableViewController {
         super.viewDidLoad()
         navigationItem.title = L10n.tr("tab.backups")
         navigationItem.largeTitleDisplayMode = .always
-        navigationItem.rightBarButtonItem = refreshBarItem
 
         tableView.backgroundColor = .systemGroupedBackground
         tableView.cellLayoutMarginsFollowReadableWidth = true
@@ -80,15 +72,9 @@ final class BackupsViewController: UITableViewController {
         if !store.isRefreshing, refreshControl?.isRefreshing == true {
             refreshControl?.endRefreshing()
         }
-        refreshBarItem.isEnabled = !store.isWorking && !store.isRefreshing
         UIView.performWithoutAnimation {
             tableView.reloadData()
         }
-    }
-
-    @objc private func handleRefresh() {
-        Haptics.light()
-        store.refresh()
     }
 
     @objc private func handlePullRefresh() {
