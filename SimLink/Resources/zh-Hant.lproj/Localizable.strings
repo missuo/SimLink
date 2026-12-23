@@ -1,0 +1,289 @@
+/* App & Tabs */
+"app.name" = "SimLink";
+"tab.switch" = "切換";
+"tab.backups" = "備份";
+"tab.diagnostics" = "診斷";
+
+/* Common */
+"common.ok" = "好";
+"common.cancel" = "取消";
+"common.done" = "完成";
+"common.close" = "關閉";
+"common.delete" = "刪除";
+"common.restore" = "還原";
+"common.refresh" = "重新整理";
+"common.copy" = "拷貝";
+"common.copied" = "已拷貝";
+"common.share" = "分享";
+"common.retry" = "重試";
+"common.unknown" = "未知";
+"common.not_detected" = "未偵測";
+
+/* Slots & Carriers */
+"slot.title" = "卡%d";
+"carrier.cmcc.title" = "中國移動";
+"carrier.cmcc.subtitle" = "中國內地 · 標準配置";
+"carrier.cmhk.title" = "CMHK";
+"carrier.cmhk.subtitle" = "中國移動香港";
+"carrier.ctm.title" = "CTM";
+"carrier.ctm.subtitle" = "澳門電訊";
+"carrier.nonpublic.title" = "NonPublic";
+"carrier.nonpublic.full" = "NonPublicNetwork";
+"carrier.nonpublic.code" = "通用配置";
+"carrier.nonpublic.subtitle" = "高通基頻優先 · 更通用";
+"carrier.unknown.short" = "未知配置";
+"carrier.unknown.full" = "尚未辨識";
+"carrier.path_code" = "路徑";
+
+/* Switch Tab */
+"switch.section.slot" = "SIM 卡槽";
+"switch.section.target" = "切換目標";
+"switch.section.permissions" = "BundleLinks 權限";
+"switch.section.checklist" = "切換前確認";
+
+"switch.status.current_label" = "目前指向";
+"switch.status.target_label" = "準備切換";
+"switch.status.same_target" = "目前已是此配置";
+"switch.status.pill.not_ready" = "未就緒";
+"switch.status.pill.missing" = "連結缺失";
+"switch.status.pill.invalid" = "連結異常";
+"switch.status.pill.active" = "已符合";
+"switch.status.pill.ready" = "連結正常";
+"switch.status.loading" = "正在讀取 %@ 的 %@…";
+
+"switch.route.dual_ready" = "雙通道就緒：worse_query 優先 · hotd0g 回退";
+"switch.route.dual_enabled" = "worse_query 已啟用 · hotd0g 回退";
+"switch.route.hotdog_only" = "hotd0g 通道 · worse_query 目前不可用";
+"switch.route.detecting" = "存取通道偵測中…";
+
+"switch.autodetect.detecting" = "正在辨識目前行動數據卡…";
+"switch.autodetect.detected" = "目前行動數據卡：%@ · %@（自動辨識）";
+"switch.autodetect.unknown" = "無法自動辨識目前行動數據卡，請手動選擇卡槽。";
+"switch.autodetect.unsupported" = "目前數據卡為 %@，不在支援目標內，請手動選擇卡槽。";
+"switch.autodetect.ambiguous" = "目前行動數據卡為 %@，無法對應唯一卡槽，請手動選擇。";
+"switch.autodetect.no_access" = "尚未讀取到 Carrier 連結，請手動選擇卡槽。";
+"switch.autodetect.use_data_slot" = "切回行動數據卡（%@）";
+
+"switch.access.title.loading" = "正在讀取檔案狀態";
+"switch.access.title.missing_dir" = "找不到 BundleLinks 目錄";
+"switch.access.title.denied" = "尚未取得檔案存取權限";
+"switch.access.message.loading" = "正在確認 %@ 的 %@。";
+"switch.access.message.missing_dir" = "請確認裝置已插入 SIM 卡且系統已建立 Carrier Bundles 目錄。";
+"switch.access.message.denied" = "App 會自動嘗試 worse_query 與 hotd0g。若 hotd0g 需要中繼，請選擇一個「我的 iPhone」裡的資料夾；App 不會修改或上傳它。";
+"switch.access.pick_folder" = "選擇中繼資料夾";
+"switch.access.recheck" = "重新偵測";
+
+"switch.target.current_badge" = "目前";
+"switch.target.footer" = "CMCC、CMHK、CTM 對應內地、香港、澳門電信商配置。高通基頻建議優先選擇 NonPublicNetwork。";
+
+"switch.lock.master.title" = "BundleLinks 寫入開關";
+"switch.lock.master.unlocked" = "已解鎖 %@ · 可以開始切換";
+"switch.lock.master.locked" = "已鎖定 %@ · 開啟後才能切換";
+"switch.lock.master.unavailable" = "檔案存取就緒後可操作";
+"switch.lock.after.title" = "切換後鎖定 BundleLinks";
+"switch.lock.after.subtitle" = "關閉全部寫入位元（0555）";
+"switch.lock.footer" = "切換後鎖定對應原方案第 10 步。若之後無法解鎖，請用檔案管理器將權限改回 0755。";
+
+"switch.check.slot.title" = "已確認要修改 %@";
+"switch.check.slot.subtitle" = "只會修改 %@，不會動到另一張卡。";
+"switch.check.data.title" = "%@ 已設為行動數據卡";
+"switch.check.data.subtitle" = "請在 設定 → 行動服務 → 行動數據 中確認。";
+"switch.check.restart.title" = "已瞭解切換後需要重新開機";
+"switch.check.restart.subtitle" = "重新開機後新配置生效，隨時可在「備份」頁還原。";
+"switch.check.settings_guide" = "查看行動服務設定路徑";
+"switch.check.settings_guide.message" = "打開 設定 → 行動服務 → 行動數據，確認 %@ 的 SIM 已設為行動數據卡後，再回來完成切換。";
+"switch.check.confirmed" = "已確認";
+"switch.check.unconfirmed" = "未確認";
+
+"switch.button.working" = "正在處理…";
+"switch.button.need_access" = "需要檔案存取權限";
+"switch.button.already_active" = "目前已是此配置";
+"switch.button.unlock_first" = "請先開啟上方寫入開關";
+"switch.button.complete_checklist" = "請先完成上方確認";
+"switch.button.ready" = "備份並切換到 %@";
+
+"switch.action.footer" = "切換前會自動備份 %@ 的 %@。免責聲明：外卡測速專用，出問題自行處理。";
+
+"switch.confirm.title" = "確認切換？";
+"switch.confirm.action" = "備份並切換";
+"switch.confirm.from_to" = "將把 %@ 的 %@ 從 %@（%@）改為 %@（%@）。";
+"switch.confirm.backup" = "目前連結會儲存為備份，並取代這張卡先前的自動備份。";
+"switch.confirm.lock" = "成功後會將 BundleLinks 目錄權限設為 0555（唯讀）。";
+"switch.confirm.restart" = "重新開機後才會套用新配置。";
+
+/* Backups Tab */
+"backups.section.slot" = "SIM 卡槽";
+"backups.section.list" = "歷史備份（%d）";
+"backups.section.cleanup" = "批次清理";
+"backups.footer.info" = "只顯示 %@ 的 %@ 備份。自動備份每卡只保留最新一份，手動備份不會被自動清理。刪除備份不影響目前配置；還原時目前配置會另存為新備份。重新開機後生效。";
+"backups.badge.latest" = "最新備份";
+"backups.badge.automatic" = "自動備份";
+"backups.badge.manual" = "手動備份";
+"backups.meta.code_date" = "%@ · 備份於 %@";
+"backups.meta.code_only" = "指向 · %@";
+"backups.cleanup.button" = "刪除舊的自動備份（%d）";
+"backups.empty.title" = "還沒有備份";
+"backups.empty.message" = "切換一次後，%@ 原來的 %@ 符號連結會儲存在這裡，隨時可以還原。";
+
+"backups.alert.restore.title" = "還原這個備份？";
+"backups.alert.restore.message" = "%@ 的 %@ 將指向 %@（%@）。\n\n目前連結會另存為備份，並取代這張卡先前的自動備份。完成後 BundleLinks 權限會還原為 %@。\n\n重新開機後生效。";
+"backups.alert.delete.title" = "刪除這個備份？";
+"backups.alert.delete.message" = "將刪除 %@ 指向 %@（%@）的備份，刪除後無法復原。目前配置不受影響。";
+"backups.alert.delete.last_warning" = "這是這張卡僅剩的一份備份。";
+"backups.alert.cleanup.title" = "刪除 %d 份舊的自動備份？";
+"backups.alert.cleanup.message" = "%@ 只保留最新一份自動備份，刪除後無法復原。手動備份與目前配置不受影響。";
+
+/* Diagnostics Tab */
+"diag.section.status" = "目前環境";
+"diag.section.channels" = "存取通道";
+"diag.section.environment" = "系統資訊";
+"diag.section.actions" = "疑難排解";
+"diag.section.log" = "存取日誌（末尾 %d 字元）";
+
+"diag.row.file_access" = "檔案存取";
+"diag.row.slot" = "所選卡槽";
+"diag.row.autodetect" = "自動辨識";
+"diag.row.autodetect_source" = "辨識依據";
+"diag.row.dir_mode" = "目錄權限";
+"diag.row.link_kind" = "符號連結";
+"diag.row.current_target" = "目前指向";
+"diag.row.target_check" = "目標路徑";
+"diag.row.backups" = "備份數量";
+"diag.row.worse_query" = "worse_query";
+"diag.row.app_group" = "App Group";
+"diag.row.hotdog" = "hotd0g";
+"diag.row.hotdog_relay" = "hotd0g 標記";
+"diag.row.strategy" = "排程策略";
+"diag.row.access_error" = "存取錯誤";
+"diag.row.bundlelinks" = "BundleLinks";
+"diag.row.system" = "系統";
+"diag.row.app_version" = "應用程式版本";
+
+"diag.value.ready" = "已就緒";
+"diag.value.not_ready" = "未就緒";
+"diag.value.locked" = "已鎖定";
+"diag.value.writable" = "可寫入";
+"diag.value.available" = "可用";
+"diag.value.unavailable" = "不可用";
+"diag.value.not_provided" = "未提供";
+"diag.value.strategy" = "自動 · worse_query → hotd0g";
+"diag.value.target_dir" = "可讀取（資料夾）";
+"diag.value.target_file" = "可讀取";
+"diag.value.target_unverified" = "App 內無法驗證";
+"diag.value.loading" = "正在讀取檔案狀態…";
+
+"diag.link_kind.missing" = "不存在";
+"diag.link_kind.symlink" = "符號連結";
+"diag.link_kind.directory" = "資料夾（不是連結）";
+"diag.link_kind.regular" = "一般檔案（不是連結）";
+"diag.link_kind.other" = "其他";
+
+"diag.relay.missing" = "缺少中繼標記";
+"diag.relay.unchecked" = "尚未驗證";
+"diag.relay.ready" = "中繼標記已就緒";
+"diag.relay.unknown" = "未知";
+
+"diag.action.recheck" = "重新偵測";
+"diag.action.rechecking" = "偵測中…";
+"diag.action.pick_folder" = "選擇中繼資料夾";
+"diag.footer.channels" = "標準版內建 worse_query 與 hotd0g 兩條存取通道：worse_query 需要簽名含 App Group 並優先使用；失敗時自動回退 hotd0g。hotd0g 在 iOS 18 / 27 需選擇一個「我的 iPhone」中的資料夾作為 FileProvider 中繼。TrollStore 版使用 no-sandbox，不需中繼。";
+"diag.footer.privacy" = "診斷內容僅在本機產生，不會自動上傳。";
+"diag.log.empty" = "（暫無日誌）";
+
+/* Operation Summary Sheet */
+"summary.switched.title" = "切換完成";
+"summary.switched.message" = "%@ 的 %@ 已指向 %@。重新開機後才會套用新配置。";
+"summary.restored.title" = "已還原備份";
+"summary.restored.message" = "%@ 的 %@ 已還原至先前的配置。重新開機後生效。";
+"summary.section.result" = "變更詳情";
+"summary.section.warnings" = "注意事項";
+"summary.label.before" = "變更前";
+"summary.label.after" = "變更後";
+"summary.label.dir_mode" = "BundleLinks 目錄權限";
+"summary.label.backup_saved" = "已儲存備份";
+"summary.label.backup_used" = "已使用的備份";
+"summary.label.displaced" = "已保留原連結";
+"summary.restart_notice" = "重新開機後生效";
+
+/* Alerts & Errors */
+"alert.switch_failed" = "切換失敗";
+"alert.restore_failed" = "還原失敗";
+"alert.delete_failed" = "刪除失敗";
+"alert.lock_failed" = "鎖定失敗";
+"alert.unlock_failed" = "解鎖失敗";
+"alert.folder_picker_failed" = "無法開啟資料夾選擇器";
+"alert.invalid_folder.title" = "無法使用這個資料夾";
+"alert.invalid_folder.message" = "請選擇「我的 iPhone」裡的一般資料夾（請勿選擇 iCloud 雲碟或系統目錄）。建議新建一個名為 SimLink 的資料夾。";
+
+"error.rollback_ok" = "已自動回復，原連結維持不變或已還原。";
+"error.rollback_failed" = "自動回復未完全成功，請先在本頁確認目前連結。";
+"error.unlock_recovery_hint" = "目前 BundleLinks 為唯讀權限。請先用檔案管理器將 /private/var/mobile/Library/Carrier Bundles/BundleLinks 權限改回 0755（必要時將上層 Carrier Bundles 也設為 0755 並套用到子項目），關閉「切換後鎖定 BundleLinks」後再試。";
+
+/* Engine messages */
+"engine.error.invalid_path" = "無效的 BundleLinks 路徑";
+"engine.error.invalid_slot_link" = "不支援的卡槽連結名稱";
+"engine.error.dir_missing" = "找不到 BundleLinks 目錄";
+"engine.error.dir_denied" = "沒有讀取 BundleLinks 的權限（%@）";
+"engine.error.dir_read_failed" = "無法讀取 BundleLinks：%@";
+"engine.error.dir_not_folder" = "BundleLinks 路徑不是資料夾";
+"engine.error.dir_list_failed" = "沒有列出 BundleLinks 的權限%@";
+"engine.error.stat_failed" = "無法讀取目錄資訊：%@";
+"engine.error.chmod_failed" = "修改目錄權限失敗";
+"engine.warn.prune_verify_failed" = "無法確認最新備份，舊的自動備份未清理";
+"engine.warn.prune_delete_failed" = "舊的自動備份 %@ 無法清理：%@";
+"engine.warn.rollback_modified" = "回復時發現連結被其他操作改動，未覆蓋；請檢查備份";
+"engine.warn.rollback_cleanup_failed" = "回復時無法清理暫存連結：%@";
+"engine.warn.rollback_revoke_failed" = "回復時撤銷新連結失敗：%@";
+"engine.warn.rollback_check_failed" = "回復時無法檢查新連結：%@";
+"engine.warn.rollback_restore_failed" = "原備份回復失敗：%@";
+"engine.warn.rollback_missing_backup" = "回復時找不到原來的備份符號連結";
+"engine.warn.rollback_chmod_failed" = "回復時還原目錄權限失敗：%@";
+"engine.error.no_access" = "沒有 BundleLinks 的存取權限";
+"engine.error.invalid_target" = "目標路徑無效";
+"engine.error.invalid_backup_name" = "備份檔名無效";
+"engine.error.backup_prefix" = "備份檔名必須以 %@. 開頭";
+"engine.error.link_missing" = "找不到 %@，未做任何修改";
+"engine.error.link_not_symlink" = "目前 %@ 不是符號連結；為保護現有資料，未做修改";
+"engine.error.backup_exists" = "備份檔名已存在：%@";
+"engine.error.target_missing" = "目標不存在：%@";
+"engine.warn.target_unverified" = "無法預先確認目標是否存在（%@），將直接建立符號連結";
+"engine.error.temp_unlock_failed" = "無法暫時解鎖目錄：%@";
+"engine.error.backup_rename_failed" = "無法備份原連結：%@";
+"engine.error.file_changed" = "檔案已變更";
+"engine.error.create_symlink_failed" = "無法建立新的符號連結：%@";
+"engine.error.activate_symlink_failed" = "無法啟用新連結：%@";
+"engine.warn.readback_mismatch" = "寫入後指向不符：預期 %@，實際 %@";
+"engine.error.verify_failed" = "無法驗證新符號連結，已嘗試回復";
+"engine.warn.lock_probe_failed" = "切換成功，但未鎖定 BundleLinks：目前存取通道無法驗證之後能解鎖（%@）";
+"engine.warn.lock_failed" = "切換成功，但鎖定 BundleLinks 失敗：%@";
+"engine.warn.restore_mode_failed" = "切換成功，但還原目錄權限失敗：%@";
+"engine.success.switched" = "已切換 %@ 的指向";
+"engine.error.no_candidate" = "找不到可用的目標 Carrier Bundle：\n%@";
+"engine.success.already_locked" = "BundleLinks 已經鎖定";
+"engine.success.already_unlocked" = "BundleLinks 已經解鎖";
+"engine.success.locked" = "已鎖定 BundleLinks（0555）";
+"engine.success.unlocked" = "已解鎖 BundleLinks";
+"engine.error.lock_action_failed" = "無法鎖定 BundleLinks：%@";
+"engine.error.unlock_action_failed" = "無法解鎖 BundleLinks：%@";
+"engine.error.backup_not_found" = "找不到這個備份，或它已不是有效的符號連結";
+"engine.error.backup_invalid" = "備份已不存在或不是符號連結";
+"engine.warn.same_target_chmod_failed" = "目前已指向該配置，但還原目錄權限失敗：%@";
+"engine.success.already_pointing" = "目前已經指向這個備份的配置";
+"engine.error.check_current_failed" = "無法檢查目前連結：%@";
+"engine.error.save_current_failed" = "無法儲存目前連結：%@";
+"engine.warn.restore_putback_failed" = "還原失敗，且未能把目前連結放回原位";
+"engine.error.restore_failed" = "無法還原備份：%@";
+"engine.warn.restore_mismatch" = "還原後指向不符，正在嘗試撤銷";
+"engine.warn.restore_putback_original_failed" = "還原失敗後未能放回原連結";
+"engine.warn.restore_putback_backup_failed" = "還原失敗後未能放回備份";
+"engine.error.restore_verify_failed" = "無法驗證還原後的符號連結";
+"engine.warn.restore_chmod_failed" = "還原成功，但設定目錄權限失敗：%@";
+"engine.success.restored" = "已還原備份的符號連結";
+"engine.error.delete_requires_live_link" = "目前 %@ 缺失或不是符號連結，請先還原配置再刪除備份";
+"engine.error.delete_none_selected" = "未選擇要刪除的備份";
+"engine.error.delete_not_listed" = "找不到這個備份，或它已不是有效的符號連結；未刪除任何備份";
+"engine.error.not_symlink_anymore" = "已不是符號連結";
+"engine.warn.delete_item_failed" = "%@ 無法刪除：%@";
+"engine.warn.delete_relock_failed" = "還原目錄權限失敗，BundleLinks 目前未鎖定：%@";
+"engine.success.deleted_all" = "已刪除 %lu 份備份";
+"engine.error.deleted_partial" = "已刪除 %lu 份備份，%lu 份未能刪除";

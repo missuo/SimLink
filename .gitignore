@@ -2,6 +2,6 @@
 .work/
 DerivedData/
 dist/
-CarrierSwitch*.xcodeproj/
+*.xcodeproj/
 *.xcuserstate
 .DS_Store

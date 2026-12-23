@@ -1,0 +1,229 @@
+import XCTest
+
+final class SimLinkUITests: XCTestCase {
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    private func launchApp(arguments: [String], language: String = "zh-Hans") -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language] + arguments
+        app.launch()
+        return app
+    }
+
+    private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, downward: Bool = true) -> Bool {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { return true }
+            if downward {
+                app.swipeUp()
+            } else {
+                app.swipeDown()
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return element.exists && element.isHittable
+    }
+
+    func testSwitchFlowWithDemoData() {
+        let app = launchApp(arguments: ["--demo-ready"])
+
+        XCTAssertTrue(app.staticTexts["route-summary"].waitForExistence(timeout: 8))
+        let cmcc = app.cells["target-cmcc"]
+        XCTAssertTrue(scrollUntilHittable(cmcc, in: app))
+        cmcc.tap()
+
+        let switchButton = app.buttons["switch-button"]
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
+        XCTAssertTrue(switchButton.label.contains("CMCC"))
+        switchButton.tap()
+
+        let alert = app.alerts["确认切换？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["备份并切换"].tap()
+
+        XCTAssertTrue(app.staticTexts["切换完成"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["中国移动 · 46000"].exists)
+        XCTAssertTrue(app.staticTexts["CMHK · 45412"].exists)
+
+        app.buttons["summary-done-button"].tap()
+        XCTAssertTrue(app.buttons["switch-button"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["switch-button"].label.contains("当前已是此配置"))
+    }
+
+    func testSlotAndCarrierChoices() {
+        let app = launchApp(arguments: ["--demo-ready"])
+
+        let picker = app.segmentedControls["slot-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 8))
+        picker.buttons.element(boundBy: 1).tap()
+
+        let cmhk = app.cells["target-cmhk"]
+        XCTAssertTrue(scrollUntilHittable(cmhk, in: app))
+        cmhk.tap()
+
+        for identifier in ["check-slot", "check-data", "check-restart"] {
+            let row = app.cells[identifier]
+            XCTAssertTrue(scrollUntilHittable(row, in: app), "missing checklist row: \(identifier)")
+            row.tap()
+        }
+
+        let switchButton = app.buttons["switch-button"]
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
+        XCTAssertTrue(switchButton.label.contains("CMHK"))
+        XCTAssertTrue(switchButton.isEnabled)
+        switchButton.tap()
+
+        let alert = app.alerts["确认切换？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["备份并切换"].tap()
+
+        XCTAssertTrue(app.staticTexts["切换完成"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["CMHK · 45412"].exists)
+        XCTAssertTrue(app.staticTexts["CTM · 45501"].exists)
+
+        app.buttons["summary-done-button"].tap()
+        XCTAssertTrue(app.buttons["switch-button"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["switch-button"].label.contains("当前已是此配置"))
+    }
+
+    func testAutoDetectsCurrentDataCard() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-auto-data-slot2"])
+
+        let picker = app.segmentedControls["slot-picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 8))
+        XCTAssertTrue(picker.buttons.element(boundBy: 1).isSelected)
+        XCTAssertTrue(app.staticTexts["当前蜂窝数据卡：卡2 · CTM（自动识别）"].exists)
+
+        picker.buttons.element(boundBy: 0).tap()
+        let useDataSlot = app.cells["use-data-slot"]
+        XCTAssertTrue(useDataSlot.waitForExistence(timeout: 3))
+        useDataSlot.tap()
+        XCTAssertTrue(picker.buttons.element(boundBy: 1).isSelected)
+    }
+
+    func testNeedsAccessAndDiagnosticsTab() {
+        let app = launchApp(arguments: ["--demo-needs-access"])
+
+        XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 8))
+        app.tabBars.buttons["tab-diagnostics"].tap()
+        XCTAssertTrue(app.navigationBars["诊断"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["文件访问"].exists)
+        XCTAssertTrue(app.buttons["diagnostics-copy-button"].exists)
+
+        app.tabBars.buttons["tab-switch"].tap()
+        XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 3))
+    }
+
+    func testBackupsTabAndRestoreFlow() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup"])
+
+        app.tabBars.buttons["tab-backups"].tap()
+        XCTAssertTrue(app.navigationBars["备份"].waitForExistence(timeout: 4))
+
+        let restore = app.buttons["restore-backup-button"]
+        XCTAssertTrue(restore.waitForExistence(timeout: 4))
+        restore.tap()
+
+        let alert = app.alerts["恢复这个备份？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["恢复"].tap()
+
+        XCTAssertTrue(app.staticTexts["已恢复备份"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["CMHK · 45412"].exists)
+        app.buttons["summary-done-button"].tap()
+    }
+
+    func testDeleteOldAndSingleBackups() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup", "--demo-old-backups"])
+
+        app.tabBars.buttons["tab-backups"].tap()
+        XCTAssertTrue(app.navigationBars["备份"].waitForExistence(timeout: 4))
+
+        let cleanUp = app.cells["delete-old-backups-button"]
+        XCTAssertTrue(cleanUp.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["历史备份（3）"].exists)
+
+        cleanUp.tap()
+        let cleanUpAlert = app.alerts["删除 1 份旧的自动备份？"]
+        XCTAssertTrue(cleanUpAlert.waitForExistence(timeout: 3))
+        cleanUpAlert.buttons["取消"].tap()
+        XCTAssertTrue(app.staticTexts["历史备份（3）"].exists)
+
+        cleanUp.tap()
+        XCTAssertTrue(cleanUpAlert.waitForExistence(timeout: 3))
+        cleanUpAlert.buttons["删除"].tap()
+        XCTAssertTrue(app.staticTexts["历史备份（2）"].waitForExistence(timeout: 3))
+        XCTAssertFalse(cleanUp.exists)
+
+        let deleteButtons = app.buttons.matching(identifier: "delete-backup-button")
+        for expectedRemaining in [1, 0] {
+            let firstDelete = deleteButtons.element(boundBy: 0)
+            XCTAssertTrue(scrollUntilHittable(firstDelete, in: app))
+            firstDelete.tap()
+            let alert = app.alerts["删除这个备份？"]
+            XCTAssertTrue(alert.waitForExistence(timeout: 3))
+            alert.buttons["删除"].tap()
+            if expectedRemaining > 0 {
+                XCTAssertTrue(app.staticTexts["历史备份（\(expectedRemaining)）"].waitForExistence(timeout: 3))
+            }
+        }
+        XCTAssertTrue(app.cells["backups-empty-state"].waitForExistence(timeout: 3))
+    }
+
+    func testManualBundleLinksLockToggle() {
+        let app = launchApp(arguments: ["--demo-ready"])
+
+        let cmcc = app.cells["target-cmcc"]
+        XCTAssertTrue(scrollUntilHittable(cmcc, in: app))
+        cmcc.tap()
+
+        let lockToggle = app.switches["bundlelinks-lock-toggle"]
+        XCTAssertTrue(scrollUntilHittable(lockToggle, in: app))
+        XCTAssertEqual(lockToggle.value as? String, "1")
+
+        lockToggle.tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: lockToggle)
+        waitForExpectations(timeout: 3)
+
+        let switchButton = app.buttons["switch-button"]
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
+        XCTAssertEqual(switchButton.label, "请先打开上方写入开关")
+        XCTAssertFalse(switchButton.isEnabled)
+
+        XCTAssertTrue(scrollUntilHittable(lockToggle, in: app, downward: false))
+        lockToggle.tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: lockToggle)
+        waitForExpectations(timeout: 3)
+
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
+        XCTAssertTrue(switchButton.isEnabled)
+        switchButton.tap()
+
+        let alert = app.alerts["确认切换？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 3))
+        alert.buttons["备份并切换"].tap()
+
+        XCTAssertTrue(app.staticTexts["切换完成"].waitForExistence(timeout: 6))
+        app.buttons["summary-done-button"].tap()
+
+        XCTAssertTrue(scrollUntilHittable(lockToggle, in: app, downward: false))
+        XCTAssertEqual(lockToggle.value as? String, "0")
+    }
+
+    func testEnglishLocalizationAcrossTabs() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup"], language: "en")
+
+        XCTAssertTrue(app.navigationBars["SimLink"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Dual route ready: worse_query → hotd0g"].exists)
+
+        app.tabBars.buttons["tab-backups"].tap()
+        XCTAssertTrue(app.navigationBars["Backups"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["restore-backup-button"].exists)
+
+        app.tabBars.buttons["tab-diagnostics"].tap()
+        XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 4))
+        XCTAssertTrue(app.staticTexts["File Access"].exists)
+        XCTAssertTrue(app.staticTexts["Ready"].exists)
+    }
+}

@@ -1,0 +1,289 @@
+/* App & Tabs */
+"app.name" = "SimLink";
+"tab.switch" = "切换";
+"tab.backups" = "备份";
+"tab.diagnostics" = "诊断";
+
+/* Common */
+"common.ok" = "知道了";
+"common.cancel" = "取消";
+"common.done" = "完成";
+"common.close" = "关闭";
+"common.delete" = "删除";
+"common.restore" = "恢复";
+"common.refresh" = "刷新";
+"common.copy" = "复制";
+"common.copied" = "已复制";
+"common.share" = "分享";
+"common.retry" = "重试";
+"common.unknown" = "未知";
+"common.not_detected" = "未检测";
+
+/* Slots & Carriers */
+"slot.title" = "卡%d";
+"carrier.cmcc.title" = "中国移动";
+"carrier.cmcc.subtitle" = "中国内地 · 标准配置";
+"carrier.cmhk.title" = "CMHK";
+"carrier.cmhk.subtitle" = "中国移动香港";
+"carrier.ctm.title" = "CTM";
+"carrier.ctm.subtitle" = "澳门电讯";
+"carrier.nonpublic.title" = "NonPublic";
+"carrier.nonpublic.full" = "NonPublicNetwork";
+"carrier.nonpublic.code" = "通用配置";
+"carrier.nonpublic.subtitle" = "高通基带优先 · 更通用";
+"carrier.unknown.short" = "未知配置";
+"carrier.unknown.full" = "尚未识别";
+"carrier.path_code" = "路径";
+
+/* Switch Tab */
+"switch.section.slot" = "SIM 卡槽";
+"switch.section.target" = "切换目标";
+"switch.section.permissions" = "BundleLinks 权限";
+"switch.section.checklist" = "切换前确认";
+
+"switch.status.current_label" = "当前指向";
+"switch.status.target_label" = "准备切换";
+"switch.status.same_target" = "当前已是此配置";
+"switch.status.pill.not_ready" = "未就绪";
+"switch.status.pill.missing" = "链接缺失";
+"switch.status.pill.invalid" = "链接异常";
+"switch.status.pill.active" = "已匹配";
+"switch.status.pill.ready" = "链接正常";
+"switch.status.loading" = "正在读取 %@ 的 %@…";
+
+"switch.route.dual_ready" = "双通道就绪：worse_query 优先 · hotd0g 回退";
+"switch.route.dual_enabled" = "worse_query 已启用 · hotd0g 回退";
+"switch.route.hotdog_only" = "hotd0g 通道 · worse_query 当前不可用";
+"switch.route.detecting" = "访问通道检测中…";
+
+"switch.autodetect.detecting" = "正在识别当前蜂窝数据卡…";
+"switch.autodetect.detected" = "当前蜂窝数据卡：%@ · %@（自动识别）";
+"switch.autodetect.unknown" = "未能自动识别当前蜂窝数据卡，请手动选择卡槽。";
+"switch.autodetect.unsupported" = "当前数据卡是 %@，不在支持的目标内，请手动选择卡槽。";
+"switch.autodetect.ambiguous" = "当前蜂窝数据卡是 %@，无法匹配唯一卡槽，请手动选择。";
+"switch.autodetect.no_access" = "尚未读到 Carrier 链接，请手动选择卡槽。";
+"switch.autodetect.use_data_slot" = "切回蜂窝数据卡（%@）";
+
+"switch.access.title.loading" = "正在读取文件状态";
+"switch.access.title.missing_dir" = "找不到 BundleLinks 目录";
+"switch.access.title.denied" = "尚未取得文件访问权限";
+"switch.access.message.loading" = "正在确认 %@ 的 %@。";
+"switch.access.message.missing_dir" = "请确认设备已插入 SIM 卡且系统已生成 Carrier Bundles 目录。";
+"switch.access.message.denied" = "App 会自动尝试 worse_query 与 hotd0g。若 hotd0g 需要中转，请选择一个“我的 iPhone”里的文件夹；App 不会修改或上传它。";
+"switch.access.pick_folder" = "选择中转文件夹";
+"switch.access.recheck" = "重新检测";
+
+"switch.target.current_badge" = "当前";
+"switch.target.footer" = "CMCC、CMHK、CTM 对应内地、香港、澳门运营商配置。高通基带建议优先选择 NonPublicNetwork。";
+
+"switch.lock.master.title" = "BundleLinks 写入开关";
+"switch.lock.master.unlocked" = "已解锁 %@ · 可以开始切卡";
+"switch.lock.master.locked" = "已锁定 %@ · 打开后才能切卡";
+"switch.lock.master.unavailable" = "文件访问就绪后可操作";
+"switch.lock.after.title" = "切换后锁定 BundleLinks";
+"switch.lock.after.subtitle" = "关闭全部写入位（0555）";
+"switch.lock.footer" = "切换后锁定对应原方案第 10 步。若之后无法解锁，请用文件管理器把权限改回 0755。";
+
+"switch.check.slot.title" = "已确认要修改 %@";
+"switch.check.slot.subtitle" = "只会修改 %@，不会动另一张卡。";
+"switch.check.data.title" = "%@ 已设为蜂窝数据卡";
+"switch.check.data.subtitle" = "请在 设置 → 蜂窝网络 → 蜂窝数据 中确认。";
+"switch.check.restart.title" = "已了解切换后需要重启 iPhone";
+"switch.check.restart.subtitle" = "重启后新配置生效，随时可在「备份」页恢复。";
+"switch.check.settings_guide" = "查看蜂窝网络设置路径";
+"switch.check.settings_guide.message" = "打开 设置 → 蜂窝网络 → 蜂窝数据，确认 %@ 的 SIM 已设为蜂窝数据卡后，再回来完成切换。";
+"switch.check.confirmed" = "已确认";
+"switch.check.unconfirmed" = "未确认";
+
+"switch.button.working" = "正在处理…";
+"switch.button.need_access" = "需要文件访问权限";
+"switch.button.already_active" = "当前已是此配置";
+"switch.button.unlock_first" = "请先打开上方写入开关";
+"switch.button.complete_checklist" = "请先完成上方确认";
+"switch.button.ready" = "备份并切换到 %@";
+
+"switch.action.footer" = "切换前会自动备份 %@ 的 %@。免责声明：外卡测速专项，出问题自己解决，别找任何人。";
+
+"switch.confirm.title" = "确认切换？";
+"switch.confirm.action" = "备份并切换";
+"switch.confirm.from_to" = "将把 %@ 的 %@ 从 %@（%@）改为 %@（%@）。";
+"switch.confirm.backup" = "当前链接会保存为备份，并取代这张卡之前的自动备份。";
+"switch.confirm.lock" = "成功后会把 BundleLinks 目录权限设为 0555（关闭写入）。";
+"switch.confirm.restart" = "重启 iPhone 后才会使用新配置。";
+
+/* Backups Tab */
+"backups.section.slot" = "SIM 卡槽";
+"backups.section.list" = "历史备份（%d）";
+"backups.section.cleanup" = "批量清理";
+"backups.footer.info" = "只显示 %@ 的 %@ 备份。自动备份每卡只保留最新一份，手工备份不会被自动清理。删除备份不影响当前配置；恢复时当前配置会另存为新备份。重启 iPhone 后生效。";
+"backups.badge.latest" = "最新备份";
+"backups.badge.automatic" = "自动备份";
+"backups.badge.manual" = "手工备份";
+"backups.meta.code_date" = "%@ · 备份于 %@";
+"backups.meta.code_only" = "指向 · %@";
+"backups.cleanup.button" = "删除旧的自动备份（%d）";
+"backups.empty.title" = "还没有备份";
+"backups.empty.message" = "切换一次后，%@ 原来的 %@ 符号链接会保存在这里，随时可以恢复。";
+
+"backups.alert.restore.title" = "恢复这个备份？";
+"backups.alert.restore.message" = "%@ 的 %@ 将指向 %@（%@）。\n\n当前链接会另存为备份，并取代这张卡之前的自动备份。完成后 BundleLinks 的权限会恢复为 %@。\n\n重启 iPhone 后生效。";
+"backups.alert.delete.title" = "删除这个备份？";
+"backups.alert.delete.message" = "将删除 %@ 指向 %@（%@）的备份，删除后无法找回。当前配置不受影响。";
+"backups.alert.delete.last_warning" = "这是这张卡仅剩的一份备份。";
+"backups.alert.cleanup.title" = "删除 %d 份旧的自动备份？";
+"backups.alert.cleanup.message" = "%@ 只保留最新一份自动备份，删除后无法找回。手工备份和当前配置不受影响。";
+
+/* Diagnostics Tab */
+"diag.section.status" = "当前环境";
+"diag.section.channels" = "访问通道";
+"diag.section.environment" = "系统信息";
+"diag.section.actions" = "排查操作";
+"diag.section.log" = "访问日志（末尾 %d 字符）";
+
+"diag.row.file_access" = "文件访问";
+"diag.row.slot" = "所选卡槽";
+"diag.row.autodetect" = "自动识别";
+"diag.row.autodetect_source" = "识别依据";
+"diag.row.dir_mode" = "目录权限";
+"diag.row.link_kind" = "符号链接";
+"diag.row.current_target" = "当前指向";
+"diag.row.target_check" = "目标路径";
+"diag.row.backups" = "备份数量";
+"diag.row.worse_query" = "worse_query";
+"diag.row.app_group" = "App Group";
+"diag.row.hotdog" = "hotd0g";
+"diag.row.hotdog_relay" = "hotd0g 标记";
+"diag.row.strategy" = "调度策略";
+"diag.row.access_error" = "访问错误";
+"diag.row.bundlelinks" = "BundleLinks";
+"diag.row.system" = "系统";
+"diag.row.app_version" = "应用版本";
+
+"diag.value.ready" = "已就绪";
+"diag.value.not_ready" = "未就绪";
+"diag.value.locked" = "已锁定";
+"diag.value.writable" = "可写";
+"diag.value.available" = "可用";
+"diag.value.unavailable" = "不可用";
+"diag.value.not_provided" = "未提供";
+"diag.value.strategy" = "自动 · worse_query → hotd0g";
+"diag.value.target_dir" = "可读取（文件夹）";
+"diag.value.target_file" = "可读取";
+"diag.value.target_unverified" = "App 内无法验证";
+"diag.value.loading" = "正在读取文件状态…";
+
+"diag.link_kind.missing" = "不存在";
+"diag.link_kind.symlink" = "符号链接";
+"diag.link_kind.directory" = "文件夹（不是链接）";
+"diag.link_kind.regular" = "普通文件（不是链接）";
+"diag.link_kind.other" = "其他";
+
+"diag.relay.missing" = "缺少中转标记";
+"diag.relay.unchecked" = "尚未验证";
+"diag.relay.ready" = "中转标记已就绪";
+"diag.relay.unknown" = "未知";
+
+"diag.action.recheck" = "重新检测";
+"diag.action.rechecking" = "检测中…";
+"diag.action.pick_folder" = "选择中转文件夹";
+"diag.footer.channels" = "标准版内嵌 worse_query 与 hotd0g 两条访问链：worse_query 需要签名带 App Group，优先；失败时自动用 hotd0g。hotd0g 在 iOS 18 / 27 需要选一个“我的 iPhone”中的文件夹作为 FileProvider 中转。TrollStore 版使用 no-sandbox，不需要中转。";
+"diag.footer.privacy" = "诊断内容只在本机生成，不会自动上传。";
+"diag.log.empty" = "（暂无日志）";
+
+/* Operation Summary Sheet */
+"summary.switched.title" = "切换完成";
+"summary.switched.message" = "%@ 的 %@ 已指向 %@。重启 iPhone 后才会使用新配置。";
+"summary.restored.title" = "已恢复备份";
+"summary.restored.message" = "%@ 的 %@ 已恢复到之前的配置。重启 iPhone 后生效。";
+"summary.section.result" = "变更详情";
+"summary.section.warnings" = "注意事项";
+"summary.label.before" = "变更前";
+"summary.label.after" = "变更后";
+"summary.label.dir_mode" = "BundleLinks 目录权限";
+"summary.label.backup_saved" = "已保存备份";
+"summary.label.backup_used" = "已使用的备份";
+"summary.label.displaced" = "已保留原链接";
+"summary.restart_notice" = "重启 iPhone 后生效";
+
+/* Alerts & Errors */
+"alert.switch_failed" = "切换失败";
+"alert.restore_failed" = "恢复失败";
+"alert.delete_failed" = "删除失败";
+"alert.lock_failed" = "锁定失败";
+"alert.unlock_failed" = "解锁失败";
+"alert.folder_picker_failed" = "无法打开文件夹选择器";
+"alert.invalid_folder.title" = "无法使用这个文件夹";
+"alert.invalid_folder.message" = "请选择“我的 iPhone”里的普通文件夹（不要选 iCloud 云盘外的系统目录）。建议新建一个名为 SimLink 的文件夹。";
+
+"error.rollback_ok" = "已自动回滚，原链接保持或已恢复。";
+"error.rollback_failed" = "自动回滚没有完全成功，请先在本页确认当前链接。";
+"error.unlock_recovery_hint" = "当前 BundleLinks 是只读权限。请先用文件管理器把 /private/var/mobile/Library/Carrier Bundles/BundleLinks 的权限改回 0755（必要时把上级 Carrier Bundles 也设为 0755 并应用到子项），关闭「切换后锁定 BundleLinks」后再试。";
+
+/* Engine messages */
+"engine.error.invalid_path" = "无效的 BundleLinks 路径";
+"engine.error.invalid_slot_link" = "不支持的卡槽链接名";
+"engine.error.dir_missing" = "找不到 BundleLinks 目录";
+"engine.error.dir_denied" = "没有读取 BundleLinks 的权限（%@）";
+"engine.error.dir_read_failed" = "无法读取 BundleLinks：%@";
+"engine.error.dir_not_folder" = "BundleLinks 路径不是一个文件夹";
+"engine.error.dir_list_failed" = "没有列出 BundleLinks 的权限%@";
+"engine.error.stat_failed" = "无法读取目录信息：%@";
+"engine.error.chmod_failed" = "修改目录权限失败";
+"engine.warn.prune_verify_failed" = "无法确认最新备份，旧的自动备份未清理";
+"engine.warn.prune_delete_failed" = "旧的自动备份 %@ 未能清理：%@";
+"engine.warn.rollback_modified" = "回滚时发现链接被其他操作改动，未覆盖它；请检查备份";
+"engine.warn.rollback_cleanup_failed" = "回滚时无法清理临时链接：%@";
+"engine.warn.rollback_revoke_failed" = "回滚时撤销新链接失败：%@";
+"engine.warn.rollback_check_failed" = "回滚时无法检查新链接：%@";
+"engine.warn.rollback_restore_failed" = "原备份回滚失败：%@";
+"engine.warn.rollback_missing_backup" = "回滚时找不到原来的备份符号链接";
+"engine.warn.rollback_chmod_failed" = "回滚时恢复目录权限失败：%@";
+"engine.error.no_access" = "没有 BundleLinks 的访问权限";
+"engine.error.invalid_target" = "目标路径无效";
+"engine.error.invalid_backup_name" = "备份文件名无效";
+"engine.error.backup_prefix" = "备份文件名必须以 %@. 开头";
+"engine.error.link_missing" = "找不到 %@，未做任何修改";
+"engine.error.link_not_symlink" = "当前 %@ 不是符号链接；为保护现有数据，未做修改";
+"engine.error.backup_exists" = "备份文件名已存在：%@";
+"engine.error.target_missing" = "目标不存在：%@";
+"engine.warn.target_unverified" = "无法预先确认目标是否存在（%@），将通过符号链接指向它";
+"engine.error.temp_unlock_failed" = "无法临时解锁目录：%@";
+"engine.error.backup_rename_failed" = "无法备份原链接：%@";
+"engine.error.file_changed" = "文件已变化";
+"engine.error.create_symlink_failed" = "无法创建新的符号链接：%@";
+"engine.error.activate_symlink_failed" = "无法启用新链接：%@";
+"engine.warn.readback_mismatch" = "写入后指向不符：预期 %@，实际 %@";
+"engine.error.verify_failed" = "无法验证新符号链接，已尝试回滚";
+"engine.warn.lock_probe_failed" = "切换成功，但未锁定 BundleLinks：当前访问通道无法验证之后能解锁（%@）";
+"engine.warn.lock_failed" = "切换成功，但锁定 BundleLinks 失败：%@";
+"engine.warn.restore_mode_failed" = "切换成功，但恢复目录权限失败：%@";
+"engine.success.switched" = "已切换 %@ 的指向";
+"engine.error.no_candidate" = "找不到可用的目标 Carrier Bundle：\n%@";
+"engine.success.already_locked" = "BundleLinks 已经锁定";
+"engine.success.already_unlocked" = "BundleLinks 已经解锁";
+"engine.success.locked" = "已锁定 BundleLinks（0555）";
+"engine.success.unlocked" = "已解锁 BundleLinks";
+"engine.error.lock_action_failed" = "无法锁定 BundleLinks：%@";
+"engine.error.unlock_action_failed" = "无法解锁 BundleLinks：%@";
+"engine.error.backup_not_found" = "找不到这个备份，或它已经不是有效的符号链接";
+"engine.error.backup_invalid" = "备份已不存在或不是符号链接";
+"engine.warn.same_target_chmod_failed" = "当前已指向该配置，但恢复目录权限失败：%@";
+"engine.success.already_pointing" = "当前已经指向这个备份的配置";
+"engine.error.check_current_failed" = "无法检查当前链接：%@";
+"engine.error.save_current_failed" = "无法保存当前链接：%@";
+"engine.warn.restore_putback_failed" = "恢复失败，且未能把当前链接放回原位";
+"engine.error.restore_failed" = "无法恢复备份：%@";
+"engine.warn.restore_mismatch" = "恢复后指向不符，正在尝试撤销";
+"engine.warn.restore_putback_original_failed" = "恢复失败后未能放回原链接";
+"engine.warn.restore_putback_backup_failed" = "恢复失败后未能放回备份";
+"engine.error.restore_verify_failed" = "无法验证恢复后的符号链接";
+"engine.warn.restore_chmod_failed" = "恢复成功，但设置目录权限失败：%@";
+"engine.success.restored" = "已恢复备份的符号链接";
+"engine.error.delete_requires_live_link" = "当前 %@ 缺失或不是符号链接，请先恢复配置，再删除备份";
+"engine.error.delete_none_selected" = "没有选择要删除的备份";
+"engine.error.delete_not_listed" = "找不到这个备份，或它已经不是有效的符号链接；未删除任何备份";
+"engine.error.not_symlink_anymore" = "已经不是符号链接";
+"engine.warn.delete_item_failed" = "%@ 未能删除：%@";
+"engine.warn.delete_relock_failed" = "恢复目录权限失败，BundleLinks 目前没有锁定：%@";
+"engine.success.deleted_all" = "已删除 %lu 份备份";
+"engine.error.deleted_partial" = "已删除 %lu 份备份，%lu 份未能删除";

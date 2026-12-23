@@ -1,0 +1,382 @@
+import UIKit
+
+final class DiagnosticsViewController: UITableViewController {
+    private enum Section: Int, CaseIterable {
+        case status
+        case channels
+        case environment
+        case actions
+        case log
+    }
+
+    private struct RowData {
+        let key: String
+        let value: String
+        let tint: UIColor?
+        let monospaced: Bool
+        let stacked: Bool
+
+        init(
+            key: String,
+            value: String,
+            tint: UIColor? = nil,
+            monospaced: Bool = false,
+            stacked: Bool = false
+        ) {
+            self.key = key
+            self.value = value
+            self.tint = tint
+            self.monospaced = monospaced
+            self.stacked = stacked
+        }
+    }
+
+    private let store: SimLinkStore
+    private var observationID: UUID?
+    private var copiedRecently = false
+
+    private var statusRows: [RowData] = []
+    private var channelRows: [RowData] = []
+    private var environmentRows: [RowData] = []
+
+    private lazy var copyBarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            title: L10n.tr("common.copy"),
+            style: .plain,
+            target: self,
+            action: #selector(handleCopy)
+        )
+        item.accessibilityIdentifier = "diagnostics-copy-button"
+        return item
+    }()
+
+    private lazy var shareBarItem: UIBarButtonItem = {
+        let item = UIBarButtonItem(
+            image: UIImage(systemName: "square.and.arrow.up"),
+            style: .plain,
+            target: self,
+            action: #selector(handleShare)
+        )
+        item.accessibilityLabel = L10n.tr("common.share")
+        item.accessibilityIdentifier = "diagnostics-share-button"
+        return item
+    }()
+
+    init(store: SimLinkStore) {
+        self.store = store
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    deinit {
+        if let observationID { store.removeObserver(observationID) }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationItem.title = L10n.tr("tab.diagnostics")
+        navigationItem.largeTitleDisplayMode = .always
+        navigationItem.rightBarButtonItems = [shareBarItem, copyBarItem]
+
+        tableView.backgroundColor = .systemGroupedBackground
+        tableView.cellLayoutMarginsFollowReadableWidth = true
+        tableView.contentInset.bottom = 20
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 52
+        tableView.sectionHeaderHeight = UITableView.automaticDimension
+        tableView.sectionFooterHeight = UITableView.automaticDimension
+
+        tableView.register(KeyValueRowCell.self, forCellReuseIdentifier: KeyValueRowCell.reuseID)
+        tableView.register(LogViewerCell.self, forCellReuseIdentifier: LogViewerCell.reuseID)
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "ActionCell")
+
+        let pullRefresh = UIRefreshControl()
+        pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
+        refreshControl = pullRefresh
+
+        observationID = store.addObserver(self) { [weak self] _ in
+            self?.syncUI()
+        }
+        syncUI()
+    }
+
+    private func rebuildRows() {
+        var sRows: [RowData] = []
+        var cRows: [RowData] = []
+
+        if let status = store.status {
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.file_access"),
+                value: status.accessReady ? L10n.tr("diag.value.ready") : L10n.tr("diag.value.not_ready"),
+                tint: status.accessReady ? .systemGreen : .systemOrange
+            ))
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.slot"),
+                value: "\(store.selectedSlot.title) · \(store.selectedSlot.linkName)",
+                monospaced: true,
+                stacked: true
+            ))
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.autodetect"),
+                value: store.autoDetectionMessage,
+                stacked: true
+            ))
+            if !store.autoDetectionDetail.isEmpty {
+                sRows.append(RowData(
+                    key: L10n.tr("diag.row.autodetect_source"),
+                    value: store.autoDetectionDetail,
+                    monospaced: true,
+                    stacked: true
+                ))
+            }
+            let modeDesc = (status.directoryMode & 0o222 == 0)
+                ? L10n.tr("diag.value.locked")
+                : L10n.tr("diag.value.writable")
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.dir_mode"),
+                value: "\(status.directoryModeString) · \(modeDesc)",
+                monospaced: true
+            ))
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.link_kind"),
+                value: linkKindText(status.linkKind)
+            ))
+            let desc = store.currentDescriptor
+            let targetValue = desc.isKnown ? "\(desc.fullName) · \(desc.code)" : L10n.tr("common.not_detected")
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.current_target"),
+                value: targetValue
+            ))
+            let targetCheck = status.linkTargetExists
+                ? (status.linkTargetIsDirectory ? L10n.tr("diag.value.target_dir") : L10n.tr("diag.value.target_file"))
+                : L10n.tr("diag.value.target_unverified")
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.target_check"),
+                value: targetCheck
+            ))
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.backups"),
+                value: "\(status.backups.count)",
+                monospaced: true
+            ))
+
+            cRows.append(RowData(
+                key: L10n.tr("diag.row.worse_query"),
+                value: status.worseQueryAvailable ? L10n.tr("diag.value.available") : L10n.tr("diag.value.unavailable"),
+                tint: status.worseQueryAvailable ? .systemGreen : .secondaryLabel
+            ))
+            cRows.append(RowData(
+                key: L10n.tr("diag.row.app_group"),
+                value: status.appGroupIdentifier ?? L10n.tr("diag.value.not_provided"),
+                monospaced: true,
+                stacked: true
+            ))
+            cRows.append(RowData(
+                key: L10n.tr("diag.row.hotdog"),
+                value: status.hotdogStatus,
+                monospaced: true,
+                stacked: true
+            ))
+            cRows.append(RowData(
+                key: L10n.tr("diag.row.hotdog_relay"),
+                value: carrierStateText(status.hotdogCarrierState),
+                tint: status.accessReady ? .systemGreen : .systemOrange
+            ))
+            cRows.append(RowData(
+                key: L10n.tr("diag.row.strategy"),
+                value: L10n.tr("diag.value.strategy")
+            ))
+            if let error = status.accessError, !error.isEmpty {
+                cRows.append(RowData(
+                    key: L10n.tr("diag.row.access_error"),
+                    value: error,
+                    tint: .systemOrange,
+                    monospaced: true,
+                    stacked: true
+                ))
+            }
+        } else {
+            sRows.append(RowData(
+                key: L10n.tr("diag.row.file_access"),
+                value: L10n.tr("diag.value.loading"),
+                tint: .secondaryLabel
+            ))
+        }
+
+        statusRows = sRows
+        channelRows = cRows
+        environmentRows = [
+            RowData(
+                key: L10n.tr("diag.row.bundlelinks"),
+                value: CSCarrierBundleLinksPath,
+                monospaced: true,
+                stacked: true
+            ),
+            RowData(
+                key: L10n.tr("diag.row.system"),
+                value: "iOS \(UIDevice.current.systemVersion) · \(UIDevice.current.model)"
+            ),
+            RowData(
+                key: L10n.tr("diag.row.app_version"),
+                value: "\(L10n.tr("app.name")) \(store.appVersionDisplay)",
+                monospaced: true
+            ),
+        ]
+    }
+
+    private func syncUI() {
+        rebuildRows()
+        if !store.isRefreshing, refreshControl?.isRefreshing == true {
+            refreshControl?.endRefreshing()
+        }
+        UIView.performWithoutAnimation {
+            tableView.reloadData()
+        }
+    }
+
+    @objc private func handlePullRefresh() {
+        store.refresh()
+        if store.isDemoMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.refreshControl?.endRefreshing()
+            }
+        }
+    }
+
+    @objc private func handleCopy() {
+        UIPasteboard.general.string = store.diagnosticsText
+        Haptics.success()
+        copiedRecently = true
+        copyBarItem.title = L10n.tr("common.copied")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            guard let self else { return }
+            self.copiedRecently = false
+            self.copyBarItem.title = L10n.tr("common.copy")
+        }
+    }
+
+    @objc private func handleShare() {
+        let activity = UIActivityViewController(activityItems: [store.diagnosticsText], applicationActivities: nil)
+        activity.popoverPresentationController?.barButtonItem = shareBarItem
+        present(activity, animated: true)
+    }
+
+    private func linkKindText(_ kind: CSLinkKind) -> String {
+        switch kind {
+        case .missing: return L10n.tr("diag.link_kind.missing")
+        case .symbolicLink: return L10n.tr("diag.link_kind.symlink")
+        case .directory: return L10n.tr("diag.link_kind.directory")
+        case .regularFile: return L10n.tr("diag.link_kind.regular")
+        default: return L10n.tr("diag.link_kind.other")
+        }
+    }
+
+    private func carrierStateText(_ state: Int) -> String {
+        switch state {
+        case 0: return L10n.tr("diag.relay.missing")
+        case 1: return L10n.tr("diag.relay.unchecked")
+        case 2: return L10n.tr("diag.relay.ready")
+        default: return L10n.tr("diag.relay.unknown")
+        }
+    }
+
+    // MARK: - UITableViewDataSource
+
+    override func numberOfSections(in tableView: UITableView) -> Int {
+        Section.allCases.count
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        guard let sec = Section(rawValue: section) else { return 0 }
+        switch sec {
+        case .status: return statusRows.count
+        case .channels: return channelRows.count
+        case .environment: return environmentRows.count
+        case .actions: return 2
+        case .log: return 1
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        guard let sec = Section(rawValue: section) else { return nil }
+        switch sec {
+        case .status: return L10n.tr("diag.section.status")
+        case .channels: return L10n.tr("diag.section.channels")
+        case .environment: return L10n.tr("diag.section.environment")
+        case .actions: return L10n.tr("diag.section.actions")
+        case .log: return L10n.tr("diag.section.log", store.logTail.count)
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        guard let sec = Section(rawValue: section) else { return nil }
+        switch sec {
+        case .channels: return L10n.tr("diag.footer.channels")
+        case .log: return L10n.tr("diag.footer.privacy")
+        default: return nil
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        guard let sec = Section(rawValue: indexPath.section) else { return UITableViewCell() }
+        switch sec {
+        case .status:
+            let row = statusRows[indexPath.row]
+            let cell = tableView.dequeueReusableCell(withIdentifier: KeyValueRowCell.reuseID, for: indexPath) as! KeyValueRowCell
+            cell.configure(key: row.key, value: row.value, tint: row.tint, monospaced: row.monospaced, stacked: row.stacked)
+            return cell
+
+        case .channels:
+            let row = channelRows[indexPath.row]
+            let cell = tableView.dequeueReusableCell(withIdentifier: KeyValueRowCell.reuseID, for: indexPath) as! KeyValueRowCell
+            cell.configure(key: row.key, value: row.value, tint: row.tint, monospaced: row.monospaced, stacked: row.stacked)
+            return cell
+
+        case .environment:
+            let row = environmentRows[indexPath.row]
+            let cell = tableView.dequeueReusableCell(withIdentifier: KeyValueRowCell.reuseID, for: indexPath) as! KeyValueRowCell
+            cell.configure(key: row.key, value: row.value, tint: row.tint, monospaced: row.monospaced, stacked: row.stacked)
+            return cell
+
+        case .actions:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "ActionCell", for: indexPath)
+            cell.backgroundColor = .secondarySystemGroupedBackground
+            var config = cell.defaultContentConfiguration()
+            if indexPath.row == 0 {
+                config.text = store.isRefreshing ? L10n.tr("diag.action.rechecking") : L10n.tr("diag.action.recheck")
+                config.image = UIImage(systemName: "arrow.clockwise")
+                config.textProperties.color = store.isRefreshing ? .secondaryLabel : .systemBlue
+                config.imageProperties.tintColor = store.isRefreshing ? .secondaryLabel : .systemBlue
+                cell.accessibilityIdentifier = "diagnostics-recheck-row"
+            } else {
+                config.text = L10n.tr("diag.action.pick_folder")
+                config.image = UIImage(systemName: "folder")
+                config.textProperties.color = .systemBlue
+                config.imageProperties.tintColor = .systemBlue
+                cell.accessibilityIdentifier = "diagnostics-folder-row"
+            }
+            config.textProperties.font = SimLinkFont.preferred(.body, weight: .regular)
+            cell.contentConfiguration = config
+            cell.accessibilityTraits = [.button]
+            return cell
+
+        case .log:
+            let cell = tableView.dequeueReusableCell(withIdentifier: LogViewerCell.reuseID, for: indexPath) as! LogViewerCell
+            cell.configure(text: store.logTail)
+            return cell
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        tableView.deselectRow(at: indexPath, animated: true)
+        guard Section(rawValue: indexPath.section) == .actions else { return }
+        if indexPath.row == 0 {
+            Haptics.light()
+            store.refresh()
+        } else {
+            store.requestFolderPicker()
+        }
+    }
+}

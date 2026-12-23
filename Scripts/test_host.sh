@@ -11,8 +11,8 @@ SDK=$(xcrun --sdk macosx --show-sdk-path)
 xcrun --sdk macosx clang \
     -fobjc-arc -fmodules -fmodules-cache-path="$OUT/module-cache" \
     -isysroot "$SDK" -Wall -Wextra -Werror \
-    -I"$ROOT/CarrierSwitch/Engine" -I"$ROOT/Vendor/WQAccess" \
-    "$ROOT/CarrierSwitch/Engine/CarrierEngine.m" \
+    -I"$ROOT/SimLink/Engine" -I"$ROOT/Vendor/WQAccess" \
+    "$ROOT/SimLink/Engine/CarrierEngine.m" \
     "$ROOT/Tests/CarrierEngineTests.m" \
     "$ROOT/Vendor/WQAccess/WQAccess.m" \
     "$ROOT/Vendor/WQAccess/WQHotdog.m" \

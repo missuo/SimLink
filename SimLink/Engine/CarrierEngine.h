@@ -63,6 +63,7 @@ typedef NS_ENUM(NSInteger, CSLinkKind) {
 @property (nonatomic, assign) BOOL lockedAfter;
 @property (nonatomic, assign) BOOL rollbackAttempted;
 @property (nonatomic, assign) BOOL rollbackSucceeded;
+@property (nonatomic, assign) BOOL temporaryUnlockFailed;
 @property (nonatomic, copy, nullable) NSString *savedCurrentAs;
 @property (nonatomic, copy) NSArray<NSString *> *warnings;
 @end

@@ -1,0 +1,289 @@
+/* App & Tabs */
+"app.name" = "SimLink";
+"tab.switch" = "Switch";
+"tab.backups" = "Backups";
+"tab.diagnostics" = "Diagnostics";
+
+/* Common */
+"common.ok" = "OK";
+"common.cancel" = "Cancel";
+"common.done" = "Done";
+"common.close" = "Close";
+"common.delete" = "Delete";
+"common.restore" = "Restore";
+"common.refresh" = "Refresh";
+"common.copy" = "Copy";
+"common.copied" = "Copied";
+"common.share" = "Share";
+"common.retry" = "Retry";
+"common.unknown" = "Unknown";
+"common.not_detected" = "Undetected";
+
+/* Slots & Carriers */
+"slot.title" = "SIM %d";
+"carrier.cmcc.title" = "China Mobile";
+"carrier.cmcc.subtitle" = "Mainland China · Standard";
+"carrier.cmhk.title" = "CMHK";
+"carrier.cmhk.subtitle" = "China Mobile Hong Kong";
+"carrier.ctm.title" = "CTM";
+"carrier.ctm.subtitle" = "Macau Telecom";
+"carrier.nonpublic.title" = "NonPublic";
+"carrier.nonpublic.full" = "NonPublicNetwork";
+"carrier.nonpublic.code" = "Generic";
+"carrier.nonpublic.subtitle" = "Recommended for Qualcomm modems";
+"carrier.unknown.short" = "Unknown";
+"carrier.unknown.full" = "Unrecognized";
+"carrier.path_code" = "Path";
+
+/* Switch Tab */
+"switch.section.slot" = "SIM Slot";
+"switch.section.target" = "Target Carrier Bundle";
+"switch.section.permissions" = "BundleLinks Permissions";
+"switch.section.checklist" = "Pre-Switch Checklist";
+
+"switch.status.current_label" = "Current";
+"switch.status.target_label" = "Target";
+"switch.status.same_target" = "Current Config";
+"switch.status.pill.not_ready" = "No Access";
+"switch.status.pill.missing" = "Missing";
+"switch.status.pill.invalid" = "Invalid";
+"switch.status.pill.active" = "Matched";
+"switch.status.pill.ready" = "Linked";
+"switch.status.loading" = "Reading %@ (%@)…";
+
+"switch.route.dual_ready" = "Dual route ready: worse_query → hotd0g";
+"switch.route.dual_enabled" = "worse_query enabled · hotd0g fallback";
+"switch.route.hotdog_only" = "hotd0g route · worse_query unavailable";
+"switch.route.detecting" = "Checking access route…";
+
+"switch.autodetect.detecting" = "Detecting active cellular data SIM…";
+"switch.autodetect.detected" = "Active data SIM: %@ · %@ (auto-detected)";
+"switch.autodetect.unknown" = "Could not detect active data SIM. Please select a slot manually.";
+"switch.autodetect.unsupported" = "Active data SIM is %@, which is not a supported target. Select a slot manually.";
+"switch.autodetect.ambiguous" = "Active data SIM is %@, but no unique slot matched. Select a slot manually.";
+"switch.autodetect.no_access" = "Carrier links are unreadable. Select the target slot manually.";
+"switch.autodetect.use_data_slot" = "Switch to Data SIM (%@)";
+
+"switch.access.title.loading" = "Reading File Status";
+"switch.access.title.missing_dir" = "BundleLinks Folder Not Found";
+"switch.access.title.denied" = "File Access Required";
+"switch.access.message.loading" = "Checking %@ (%@).";
+"switch.access.message.missing_dir" = "Make sure a SIM is installed and iOS has created the Carrier Bundles folder.";
+"switch.access.message.denied" = "SimLink automatically tries worse_query and hotd0g. If hotd0g needs a FileProvider relay, pick a folder under On My iPhone. SimLink never reads or uploads its contents.";
+"switch.access.pick_folder" = "Choose Relay Folder";
+"switch.access.recheck" = "Re-check";
+
+"switch.target.current_badge" = "Current";
+"switch.target.footer" = "CMCC, CMHK, and CTM target Mainland China, Hong Kong, and Macau carrier bundles. Qualcomm modems generally work best with NonPublicNetwork.";
+
+"switch.lock.master.title" = "BundleLinks Writable";
+"switch.lock.master.unlocked" = "Unlocked (%@) · Ready to switch";
+"switch.lock.master.locked" = "Locked (%@) · Unlock to switch";
+"switch.lock.master.unavailable" = "Available once file access is ready";
+"switch.lock.after.title" = "Lock After Switching";
+"switch.lock.after.subtitle" = "Set directory to 0555 (read-only)";
+"switch.lock.footer" = "Locking removes write bits (0555) after switching. If hotd0g cannot unlock it later, restore 0755 in a file manager.";
+
+"switch.check.slot.title" = "Modify %@ only";
+"switch.check.slot.subtitle" = "Only %@ changes; the other SIM link stays untouched.";
+"switch.check.data.title" = "%@ is set for Cellular Data";
+"switch.check.data.subtitle" = "Verify in Settings → Cellular → Cellular Data.";
+"switch.check.restart.title" = "Restart iPhone after switching";
+"switch.check.restart.subtitle" = "Changes take effect after reboot. You can restore anytime from Backups.";
+"switch.check.settings_guide" = "Cellular Settings Guide";
+"switch.check.settings_guide.message" = "Open Settings → Cellular → Cellular Data, make sure %@ is selected as the Cellular Data line, then return here to switch.";
+"switch.check.confirmed" = "Confirmed";
+"switch.check.unconfirmed" = "Not confirmed";
+
+"switch.button.working" = "Working…";
+"switch.button.need_access" = "File Access Required";
+"switch.button.already_active" = "Already Using This Config";
+"switch.button.unlock_first" = "Unlock BundleLinks Above";
+"switch.button.complete_checklist" = "Complete Checklist Above";
+"switch.button.ready" = "Backup & Switch to %@";
+
+"switch.action.footer" = "Backs up %@ (%@) before switching. Disclaimer: For foreign SIM speed testing only; use at your own risk.";
+
+"switch.confirm.title" = "Confirm Switch?";
+"switch.confirm.action" = "Backup & Switch";
+"switch.confirm.from_to" = "%@ (%@) will change from %@ (%@) to %@ (%@).";
+"switch.confirm.backup" = "The current symlink will be backed up, replacing any older automatic backup for this slot.";
+"switch.confirm.lock" = "BundleLinks will be locked to 0555 (read-only) after switching.";
+"switch.confirm.restart" = "Restart your iPhone for the new carrier bundle to take effect.";
+
+/* Backups Tab */
+"backups.section.slot" = "SIM Slot";
+"backups.section.list" = "Saved Backups (%d)";
+"backups.section.cleanup" = "Cleanup";
+"backups.footer.info" = "Showing backups for %@ (%@). Only the latest automatic backup is kept per slot; manual backups are never removed automatically. Restoring keeps the current link as a new backup. Restart iPhone to apply.";
+"backups.badge.latest" = "Latest";
+"backups.badge.automatic" = "Auto";
+"backups.badge.manual" = "Manual";
+"backups.meta.code_date" = "%@ · %@";
+"backups.meta.code_only" = "Target · %@";
+"backups.cleanup.button" = "Delete Old Automatic Backups (%d)";
+"backups.empty.title" = "No Backups Yet";
+"backups.empty.message" = "After switching %@, the previous %@ symlink will appear here so you can restore it anytime.";
+
+"backups.alert.restore.title" = "Restore This Backup?";
+"backups.alert.restore.message" = "%@ (%@) will point to %@ (%@).\n\nThe current link will be saved as the latest automatic backup. BundleLinks permissions will be set to %@.\n\nRestart iPhone to apply.";
+"backups.alert.delete.title" = "Delete This Backup?";
+"backups.alert.delete.message" = "Delete the %@ backup pointing to %@ (%@)? This cannot be undone. Your active carrier configuration will not change.";
+"backups.alert.delete.last_warning" = "This is the only remaining backup for this slot.";
+"backups.alert.cleanup.title" = "Delete %d Old Automatic Backups?";
+"backups.alert.cleanup.message" = "Only the newest automatic backup for %@ will be kept. Manual backups and your active configuration will not change.";
+
+/* Diagnostics Tab */
+"diag.section.status" = "Current Status";
+"diag.section.channels" = "Access Channels";
+"diag.section.environment" = "Environment";
+"diag.section.actions" = "Troubleshooting";
+"diag.section.log" = "Access Log (%d chars)";
+
+"diag.row.file_access" = "File Access";
+"diag.row.slot" = "Selected Slot";
+"diag.row.autodetect" = "Auto-Detection";
+"diag.row.autodetect_source" = "Detection Source";
+"diag.row.dir_mode" = "Directory Mode";
+"diag.row.link_kind" = "Symlink Kind";
+"diag.row.current_target" = "Current Target";
+"diag.row.target_check" = "Target Path";
+"diag.row.backups" = "Backups";
+"diag.row.worse_query" = "worse_query";
+"diag.row.app_group" = "App Group";
+"diag.row.hotdog" = "hotd0g";
+"diag.row.hotdog_relay" = "hotd0g Relay";
+"diag.row.strategy" = "Strategy";
+"diag.row.access_error" = "Access Error";
+"diag.row.bundlelinks" = "BundleLinks";
+"diag.row.system" = "System";
+"diag.row.app_version" = "App";
+
+"diag.value.ready" = "Ready";
+"diag.value.not_ready" = "Unavailable";
+"diag.value.locked" = "Locked";
+"diag.value.writable" = "Writable";
+"diag.value.available" = "Available";
+"diag.value.unavailable" = "Unavailable";
+"diag.value.not_provided" = "Not Provided";
+"diag.value.strategy" = "Auto · worse_query → hotd0g";
+"diag.value.target_dir" = "Readable (Folder)";
+"diag.value.target_file" = "Readable";
+"diag.value.target_unverified" = "Unverified in App";
+"diag.value.loading" = "Reading status…";
+
+"diag.link_kind.missing" = "Missing";
+"diag.link_kind.symlink" = "Symbolic Link";
+"diag.link_kind.directory" = "Folder (Not a Link)";
+"diag.link_kind.regular" = "Regular File (Not a Link)";
+"diag.link_kind.other" = "Other";
+
+"diag.relay.missing" = "Relay Folder Needed";
+"diag.relay.unchecked" = "Unverified";
+"diag.relay.ready" = "Ready";
+"diag.relay.unknown" = "Unknown";
+
+"diag.action.recheck" = "Re-check Access";
+"diag.action.rechecking" = "Checking…";
+"diag.action.pick_folder" = "Choose Relay Folder";
+"diag.footer.channels" = "The standard build embeds worse_query (preferred when signed with App Group) and falls back to hotd0g (requires a folder under On My iPhone as a FileProvider relay on iOS 18/27). TrollStore uses no-sandbox directly.";
+"diag.footer.privacy" = "Diagnostics are generated locally and never uploaded.";
+"diag.log.empty" = "(No log entries yet)";
+
+/* Operation Summary Sheet */
+"summary.switched.title" = "Switch Complete";
+"summary.switched.message" = "%@ (%@) now points to %@. Restart iPhone to apply the new configuration.";
+"summary.restored.title" = "Backup Restored";
+"summary.restored.message" = "%@ (%@) has been restored. Restart iPhone to apply.";
+"summary.section.result" = "Summary";
+"summary.section.warnings" = "Notices";
+"summary.label.before" = "Before";
+"summary.label.after" = "After";
+"summary.label.dir_mode" = "Directory Mode";
+"summary.label.backup_saved" = "Saved Backup";
+"summary.label.backup_used" = "Restored Backup";
+"summary.label.displaced" = "Previous Link Saved As";
+"summary.restart_notice" = "Restart iPhone to apply changes";
+
+/* Alerts & Errors */
+"alert.switch_failed" = "Switch Failed";
+"alert.restore_failed" = "Restore Failed";
+"alert.delete_failed" = "Delete Failed";
+"alert.lock_failed" = "Lock Failed";
+"alert.unlock_failed" = "Unlock Failed";
+"alert.folder_picker_failed" = "Cannot Open Folder Picker";
+"alert.invalid_folder.title" = "Folder Not Supported";
+"alert.invalid_folder.message" = "Please choose a regular folder under On My iPhone (not iCloud Drive or a system directory). Creating a folder named SimLink is recommended.";
+
+"error.rollback_ok" = "Automatically rolled back; the original symlink is intact.";
+"error.rollback_failed" = "Automatic rollback did not fully succeed. Please check the current symlink status.";
+"error.unlock_recovery_hint" = "BundleLinks is currently read-only. Set /private/var/mobile/Library/Carrier Bundles/BundleLinks back to 0755 in a file manager (and parent Carrier Bundles if needed), turn off Lock After Switching, and try again.";
+
+/* Engine messages */
+"engine.error.invalid_path" = "Invalid BundleLinks path";
+"engine.error.invalid_slot_link" = "Unsupported SIM slot link name";
+"engine.error.dir_missing" = "BundleLinks directory not found";
+"engine.error.dir_denied" = "No permission to read BundleLinks (%@)";
+"engine.error.dir_read_failed" = "Failed to read BundleLinks: %@";
+"engine.error.dir_not_folder" = "BundleLinks path is not a directory";
+"engine.error.dir_list_failed" = "No permission to list BundleLinks%@";
+"engine.error.stat_failed" = "Failed to read directory info: %@";
+"engine.error.chmod_failed" = "Failed to change directory permissions";
+"engine.warn.prune_verify_failed" = "Could not verify the newest backup; older automatic backups were not cleaned up";
+"engine.warn.prune_delete_failed" = "Failed to remove older automatic backup %@: %@";
+"engine.warn.rollback_modified" = "Link was modified externally during rollback; left untouched. Please check backups";
+"engine.warn.rollback_cleanup_failed" = "Failed to remove temporary rollback link: %@";
+"engine.warn.rollback_revoke_failed" = "Failed to revert new link during rollback: %@";
+"engine.warn.rollback_check_failed" = "Failed to inspect new link during rollback: %@";
+"engine.warn.rollback_restore_failed" = "Failed to restore original backup during rollback: %@";
+"engine.warn.rollback_missing_backup" = "Original backup symlink was not found during rollback";
+"engine.warn.rollback_chmod_failed" = "Failed to restore directory permissions during rollback: %@";
+"engine.error.no_access" = "No access to BundleLinks";
+"engine.error.invalid_target" = "Invalid target path";
+"engine.error.invalid_backup_name" = "Invalid backup filename";
+"engine.error.backup_prefix" = "Backup filename must start with %@.";
+"engine.error.link_missing" = "%@ not found; no changes made";
+"engine.error.link_not_symlink" = "%@ is not a symbolic link; no changes made to protect existing data";
+"engine.error.backup_exists" = "Backup filename already exists: %@";
+"engine.error.target_missing" = "Target does not exist: %@";
+"engine.warn.target_unverified" = "Could not verify target beforehand (%@); creating symlink anyway";
+"engine.error.temp_unlock_failed" = "Cannot temporarily unlock directory: %@";
+"engine.error.backup_rename_failed" = "Cannot back up original symlink: %@";
+"engine.error.file_changed" = "File changed";
+"engine.error.create_symlink_failed" = "Cannot create new symbolic link: %@";
+"engine.error.activate_symlink_failed" = "Cannot activate new symbolic link: %@";
+"engine.warn.readback_mismatch" = "Read-back mismatch: expected %@, got %@";
+"engine.error.verify_failed" = "Could not verify new symbolic link; attempted rollback";
+"engine.warn.lock_probe_failed" = "Switched successfully, but skipped locking BundleLinks because unlocking later could not be verified (%@)";
+"engine.warn.lock_failed" = "Switched successfully, but locking BundleLinks failed: %@";
+"engine.warn.restore_mode_failed" = "Switched successfully, but restoring directory permissions failed: %@";
+"engine.success.switched" = "Updated %@ target";
+"engine.error.no_candidate" = "No usable target Carrier Bundle found:\n%@";
+"engine.success.already_locked" = "BundleLinks is already locked";
+"engine.success.already_unlocked" = "BundleLinks is already unlocked";
+"engine.success.locked" = "Locked BundleLinks (0555)";
+"engine.success.unlocked" = "Unlocked BundleLinks";
+"engine.error.lock_action_failed" = "Cannot lock BundleLinks: %@";
+"engine.error.unlock_action_failed" = "Cannot unlock BundleLinks: %@";
+"engine.error.backup_not_found" = "Backup not found or is no longer a valid symbolic link";
+"engine.error.backup_invalid" = "Backup no longer exists or is not a symbolic link";
+"engine.warn.same_target_chmod_failed" = "Already pointing to this target, but restoring directory permissions failed: %@";
+"engine.success.already_pointing" = "Already pointing to this backup's target";
+"engine.error.check_current_failed" = "Failed to inspect current symlink: %@";
+"engine.error.save_current_failed" = "Failed to preserve current symlink: %@";
+"engine.warn.restore_putback_failed" = "Restore failed and could not put current symlink back";
+"engine.error.restore_failed" = "Failed to restore backup: %@";
+"engine.warn.restore_mismatch" = "Restored target mismatch; attempting rollback";
+"engine.warn.restore_putback_original_failed" = "Could not restore previous symlink after failed verification";
+"engine.warn.restore_putback_backup_failed" = "Could not put backup back after failed verification";
+"engine.error.restore_verify_failed" = "Could not verify restored symbolic link";
+"engine.warn.restore_chmod_failed" = "Restored successfully, but setting directory permissions failed: %@";
+"engine.success.restored" = "Restored backup symlink";
+"engine.error.delete_requires_live_link" = "%@ is missing or not a symbolic link. Restore a backup before deleting backups";
+"engine.error.delete_none_selected" = "No backups selected for deletion";
+"engine.error.delete_not_listed" = "Backup not found or invalid; nothing was deleted";
+"engine.error.not_symlink_anymore" = "No longer a symbolic link";
+"engine.warn.delete_item_failed" = "Failed to delete %@: %@";
+"engine.warn.delete_relock_failed" = "Failed to restore directory lock; BundleLinks remains unlocked: %@";
+"engine.success.deleted_all" = "Deleted %lu backup(s)";
+"engine.error.deleted_partial" = "Deleted %lu backup(s), %lu failed";

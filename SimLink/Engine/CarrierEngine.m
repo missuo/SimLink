@@ -40,6 +40,12 @@ static NSString *CSBackupPrefix(NSString *linkName)
     return [linkName stringByAppendingString:@"."];
 }
 
+static NSString *CSLocalized(NSString *key, NSString *fallback)
+{
+    NSString *value = [NSBundle.mainBundle localizedStringForKey:key value:fallback table:@"Localizable"];
+    return value.length ? value : fallback;
+}
+
 static NSString *CSErrorText(int error)
 {
     const char *text = strerror(error);
@@ -138,11 +144,11 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     CSWorkspaceStatus *status = CSBaseStatus(directory, linkName);
     if (!CSValidPath(directory)) {
-        status.accessError = @"无效的 BundleLinks 路径";
+        status.accessError = CSLocalized(@"engine.error.invalid_path", @"无效的 BundleLinks 路径");
         return status;
     }
     if (!CSValidLinkName(linkName)) {
-        status.accessError = @"不支持的卡槽链接名";
+        status.accessError = CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名");
         return status;
     }
 
@@ -150,14 +156,14 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
     if (!CSLstat(directory, &directoryStat)) {
         int error = errno;
         if (error == ENOENT) {
-            status.accessError = @"找不到 BundleLinks 目录";
+            status.accessError = CSLocalized(@"engine.error.dir_missing", @"找不到 BundleLinks 目录");
         } else if (CSIsDenied(error)) {
             // A Hotdog token is scoped per path. Asking for the directory is
             // the only way to tell a file-permission refusal from a sandbox
             // refusal; wq_stat has already made that attempt when denied.
-            status.accessError = [NSString stringWithFormat:@"没有读取 BundleLinks 的权限（%@）", CSErrorText(error)];
+            status.accessError = [NSString stringWithFormat:CSLocalized(@"engine.error.dir_denied", @"没有读取 BundleLinks 的权限（%@）"), CSErrorText(error)];
         } else {
-            status.accessError = [NSString stringWithFormat:@"无法读取 BundleLinks：%@", CSErrorText(error)];
+            status.accessError = [NSString stringWithFormat:CSLocalized(@"engine.error.dir_read_failed", @"无法读取 BundleLinks：%@"), CSErrorText(error)];
         }
         status.hotdogStatus = wq_hotdog_status() ?: @"unknown";
         status.hotdogCarrierState = (NSInteger)wq_hotdog_carrier_state();
@@ -165,7 +171,7 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
     }
 
     if (!S_ISDIR(directoryStat.st_mode)) {
-        status.accessError = @"BundleLinks 路径不是一个文件夹";
+        status.accessError = CSLocalized(@"engine.error.dir_not_folder", @"BundleLinks 路径不是一个文件夹");
         return status;
     }
 
@@ -176,8 +182,8 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
     NSString *listError = nil;
     NSArray<NSString *> *names = wq_list(directory, &listError);
     if (!names) {
-        status.accessError = [NSString stringWithFormat:@"没有列出 BundleLinks 的权限%@",
-                              listError.length ? [NSString stringWithFormat:@"（%@）", listError] : @""];
+        NSString *detail = listError.length ? [NSString stringWithFormat:@" (%@)", listError] : @"";
+        status.accessError = [NSString stringWithFormat:CSLocalized(@"engine.error.dir_list_failed", @"没有列出 BundleLinks 的权限%@"), detail];
         status.hotdogStatus = wq_hotdog_status() ?: @"unknown";
         status.hotdogCarrierState = (NSInteger)wq_hotdog_carrier_state();
         return status;
@@ -246,12 +252,12 @@ static BOOL CSSetDirectoryMode(NSString *directory, unsigned int mode, NSString 
 {
     NSDictionary<NSString *, NSNumber *> *identity = CSIdentity(directory);
     if (!identity) {
-        if (errorText) *errorText = [NSString stringWithFormat:@"无法读取目录信息：%@", CSErrorText(errno)];
+        if (errorText) *errorText = [NSString stringWithFormat:CSLocalized(@"engine.error.stat_failed", @"无法读取目录信息：%@"), CSErrorText(errno)];
         return NO;
     }
     NSString *error = nil;
     BOOL ok = wq_chmod_expecting(directory, (mode_t)(mode & 0777), identity, &error);
-    if (!ok && errorText) *errorText = error.length ? error : @"修改目录权限失败";
+    if (!ok && errorText) *errorText = error.length ? error : CSLocalized(@"engine.error.chmod_failed", @"修改目录权限失败");
     return ok;
 }
 
@@ -267,7 +273,7 @@ static void CSPruneAutomaticBackups(NSString *directory,
     NSString *keepPath = [directory stringByAppendingPathComponent:keepName];
     NSArray<NSString *> *names = wq_list(directory, NULL);
     if (!names || !CSLstat(keepPath, &keepStat) || !S_ISLNK(keepStat.st_mode)) {
-        [warnings addObject:@"无法确认最新备份，旧的自动备份未清理"];
+        [warnings addObject:CSLocalized(@"engine.warn.prune_verify_failed", @"无法确认最新备份，旧的自动备份未清理")];
         return;
     }
     for (NSString *name in names) {
@@ -277,7 +283,7 @@ static void CSPruneAutomaticBackups(NSString *directory,
         if (!CSLstat(path, &st) || !S_ISLNK(st.st_mode)) continue;
         NSString *error = nil;
         if (!wq_delete_expecting(path, wq_identity_for_stat(&st), &error)) {
-            [warnings addObject:[NSString stringWithFormat:@"旧的自动备份 %@ 未能清理：%@", name, error ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.prune_delete_failed", @"旧的自动备份 %@ 未能清理：%@"), name, error ?: @"unknown"]];
         }
     }
 }
@@ -346,23 +352,23 @@ static BOOL CSRollbackSwitch(NSString *directory,
                       [currentIdentity isEqualToDictionary:madeIdentity];
         if (!isOurs) {
             linkHandled = NO;
-            [warnings addObject:@"回滚时发现链接被其他操作改动，未覆盖它；请检查备份"];
+            [warnings addObject:CSLocalized(@"engine.warn.rollback_modified", @"回滚时发现链接被其他操作改动，未覆盖它；请检查备份")];
         } else {
             NSString *tempName = [NSString stringWithFormat:@".%@.carrierswitch-rollback-%@", linkName,
                                   NSUUID.UUID.UUIDString];
             NSString *tempPath = [directory stringByAppendingPathComponent:tempName];
             if (wq_rename_expecting(linkPath, tempName, currentIdentity, &error)) {
                 if (!CSUnlinkIfPresent(tempPath)) {
-                    [warnings addObject:[NSString stringWithFormat:@"回滚时无法清理临时链接：%@", CSErrorText(errno)]];
+                    [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.rollback_cleanup_failed", @"回滚时无法清理临时链接：%@"), CSErrorText(errno)]];
                 }
             } else {
                 linkHandled = NO;
-                [warnings addObject:[NSString stringWithFormat:@"回滚时可撤销新链接失败：%@", error ?: @"unknown"]];
+                [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.rollback_revoke_failed", @"回滚时撤销新链接失败：%@"), error ?: @"unknown"]];
             }
         }
     } else if (errno != ENOENT) {
         linkHandled = NO;
-        [warnings addObject:[NSString stringWithFormat:@"回滚时无法检查新链接：%@", CSErrorText(errno)]];
+        [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.rollback_check_failed", @"回滚时无法检查新链接：%@"), CSErrorText(errno)]];
     }
 
     BOOL restored = NO;
@@ -371,16 +377,16 @@ static BOOL CSRollbackSwitch(NSString *directory,
         NSDictionary<NSString *, NSNumber *> *identity = wq_identity_for_stat(&backupStat);
         restored = wq_rename_expecting(backupPath, linkName, identity, &error);
         if (!restored) {
-            [warnings addObject:[NSString stringWithFormat:@"原备份回滚失败：%@", error ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.rollback_restore_failed", @"原备份回滚失败：%@"), error ?: @"unknown"]];
         }
     } else if (linkHandled) {
-        [warnings addObject:@"回滚时找不到原来的备份符号链接"];
+        [warnings addObject:CSLocalized(@"engine.warn.rollback_missing_backup", @"回滚时找不到原来的备份符号链接")];
     }
 
     if (directoryWasUnlocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, originalDirectoryMode & 0777, &permissionError)) {
-            [warnings addObject:[NSString stringWithFormat:@"回滚时恢复目录权限失败：%@", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.rollback_chmod_failed", @"回滚时恢复目录权限失败：%@"), permissionError ?: @"unknown"]];
         }
     }
     return restored;
@@ -396,43 +402,43 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     NSMutableArray<NSString *> *warnings = [NSMutableArray array];
     if (!CSValidLinkName(linkName)) {
-        return CSMakeResult(NO, @"不支持的卡槽链接名", CSInspectWorkspace(directory, CSCarrier1LinkName));
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名"), CSInspectWorkspace(directory, CSCarrier1LinkName));
     }
     CSWorkspaceStatus *before = CSInspectWorkspace(directory, linkName);
     if (!before.accessReady) {
-        CSOperationResult *result = CSMakeResult(NO, before.accessError ?: @"没有 BundleLinks 的访问权限", before);
+        CSOperationResult *result = CSMakeResult(NO, before.accessError ?: CSLocalized(@"engine.error.no_access", @"没有 BundleLinks 的访问权限"), before);
         return result;
     }
     if (!CSValidPath(target)) {
-        return CSMakeResult(NO, @"目标路径无效", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_target", @"目标路径无效"), before);
     }
     if (!CSValidBackupName(backupName)) {
-        return CSMakeResult(NO, @"备份文件名无效", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_backup_name", @"备份文件名无效"), before);
     }
     if (![backupName hasPrefix:CSBackupPrefix(linkName)]) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"备份文件名必须以 %@. 开头", linkName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.backup_prefix", @"备份文件名必须以 %@. 开头"), linkName], before);
     }
 
     if (before.linkKind == CSLinkKindMissing) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"找不到 %@，未做任何修改", linkName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.link_missing", @"找不到 %@，未做任何修改"), linkName], before);
     }
     if (before.linkKind != CSLinkKindSymbolicLink || !before.linkTarget.length) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"当前 %@ 不是符号链接；为保护现有数据，未做修改", linkName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.link_not_symlink", @"当前 %@ 不是符号链接；为保护现有数据，未做修改"), linkName], before);
     }
 
     NSString *linkPath = [directory stringByAppendingPathComponent:linkName];
     NSString *backupPath = [directory stringByAppendingPathComponent:backupName];
     struct stat backupStat;
     if (CSLstat(backupPath, &backupStat)) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"备份文件名已存在：%@", backupName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.backup_exists", @"备份文件名已存在：%@"), backupName], before);
     }
 
     struct stat targetStat;
     BOOL targetKnown = CSLstat(target, &targetStat);
     if (!targetKnown && errno == ENOENT && !allowUnverifiedTarget) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"目标不存在：%@", target], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.target_missing", @"目标不存在：%@"), target], before);
     } else if (!targetKnown) {
-        [warnings addObject:[NSString stringWithFormat:@"无法预先确认目标是否存在（%@），将通过符号链接指向它",
+        [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.target_unverified", @"无法预先确认目标是否存在（%@），将通过符号链接指向它"),
                              CSErrorText(errno)]];
     }
 
@@ -444,7 +450,9 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
     if (wasUnlocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, (originalMode & 0777) | S_IWUSR, &permissionError)) {
-            return CSMakeResult(NO, [NSString stringWithFormat:@"无法临时解锁目录：%@", permissionError ?: @"unknown"], before);
+            CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.temp_unlock_failed", @"无法临时解锁目录：%@"), permissionError ?: @"unknown"], before);
+            result.temporaryUnlockFailed = YES;
+            return result;
         }
     }
 
@@ -453,7 +461,7 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
     NSString *error = nil;
     if (!oldIdentity || !wq_rename_expecting(linkPath, backupName, oldIdentity, &error)) {
         if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
-        return CSMakeResult(NO, [NSString stringWithFormat:@"无法备份原链接：%@", error ?: @"文件已变化"], CSInspectWorkspace(directory, linkName));
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.backup_rename_failed", @"无法备份原链接：%@"), error ?: CSLocalized(@"engine.error.file_changed", @"文件已变化")], CSInspectWorkspace(directory, linkName));
     }
 
     NSString *tempName = [NSString stringWithFormat:@".%@.carrierswitch-%@", linkName, NSUUID.UUID.UUIDString];
@@ -468,7 +476,7 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
         int createErr = errno;
         CSRollbackSwitch(directory, linkName, backupName, nil, wasUnlocked, originalMode, warnings);
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:@"无法创建新的符号链接：%@", CSErrorText(createErr)], after);
+        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.create_symlink_failed", @"无法创建新的符号链接：%@"), CSErrorText(createErr)], after);
         result.backupName = backupName;
         result.previousTarget = oldTarget;
         result.rollbackAttempted = YES;
@@ -483,7 +491,7 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
         CSUnlinkIfPresent(tempPath);
         CSRollbackSwitch(directory, linkName, backupName, nil, wasUnlocked, originalMode, warnings);
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:@"无法启用新链接：%@", error ?: @"未知错误"], after);
+        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.activate_symlink_failed", @"无法启用新链接：%@"), error ?: CSLocalized(@"common.unknown", @"未知")], after);
         result.backupName = backupName;
         result.previousTarget = oldTarget;
         result.rollbackAttempted = YES;
@@ -496,10 +504,10 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
 
     NSString *readBack = CSReadLink(linkPath);
     if (![readBack isEqualToString:target]) {
-        [warnings addObject:[NSString stringWithFormat:@"写入后指向不符：预期 %@，实际 %@", target, readBack ?: @"（空）"]];
+        [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.readback_mismatch", @"写入后指向不符：预期 %@，实际 %@"), target, readBack ?: @"—"]];
         CSRollbackSwitch(directory, linkName, backupName, madeIdentity, wasUnlocked, originalMode, warnings);
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(NO, @"无法验证新符号链接，已尝试回滚", after);
+        CSOperationResult *result = CSMakeResult(NO, CSLocalized(@"engine.error.verify_failed", @"无法验证新符号链接，已尝试回滚"), after);
         result.backupName = backupName;
         result.previousTarget = oldTarget;
         result.rollbackAttempted = YES;
@@ -522,21 +530,21 @@ static CSOperationResult *CSSwitchLinkInternal(NSString *directoryPath,
         unsigned int currentMode = (wasUnlocked ? (originalMode & 0777) | S_IWUSR
                                                  : (originalMode & 0777));
         if (!CSSetDirectoryMode(directory, currentMode, &permissionError)) {
-            [warnings addObject:[NSString stringWithFormat:@"切换成功，但未锁定 BundleLinks：当前访问通道无法验证之后能解锁（%@）", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.lock_probe_failed", @"切换成功，但未锁定 BundleLinks：当前访问通道无法验证之后能解锁（%@）"), permissionError ?: @"unknown"]];
         } else if (CSSetDirectoryMode(directory, 0555, &permissionError)) {
             locked = YES;
         } else {
-            [warnings addObject:[NSString stringWithFormat:@"切换成功，但锁定 BundleLinks 失败：%@", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.lock_failed", @"切换成功，但锁定 BundleLinks 失败：%@"), permissionError ?: @"unknown"]];
         }
     } else if (wasUnlocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, originalMode & 0777, &permissionError)) {
-            [warnings addObject:[NSString stringWithFormat:@"切换成功，但恢复目录权限失败：%@", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.restore_mode_failed", @"切换成功，但恢复目录权限失败：%@"), permissionError ?: @"unknown"]];
         }
     }
 
     CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-    CSOperationResult *result = CSMakeResult(YES, [NSString stringWithFormat:@"已切换 %@ 的指向", linkName], after);
+    CSOperationResult *result = CSMakeResult(YES, [NSString stringWithFormat:CSLocalized(@"engine.success.switched", @"已切换 %@ 的指向"), linkName], after);
     result.backupName = backupName;
     result.previousTarget = oldTarget;
     result.resultingTarget = target;
@@ -604,17 +612,17 @@ CSOperationResult *CSSwitchLinkToCandidates(NSString *directoryPath,
 {
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     if (!CSValidLinkName(linkName)) {
-        return CSMakeResult(NO, @"不支持的卡槽链接名", CSInspectWorkspace(directory, CSCarrier1LinkName));
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名"), CSInspectWorkspace(directory, CSCarrier1LinkName));
     }
     CSWorkspaceStatus *before = CSInspectWorkspace(directory, linkName);
     if (!before.accessReady) {
-        return CSMakeResult(NO, before.accessError ?: @"没有 BundleLinks 的访问权限", before);
+        return CSMakeResult(NO, before.accessError ?: CSLocalized(@"engine.error.no_access", @"没有 BundleLinks 的访问权限"), before);
     }
     BOOL unverified = NO;
     NSString *resolved = CSTargetPathResolution(targetCandidates, &unverified);
     if (!resolved.length) {
-        NSString *listed = targetCandidates.count ? [targetCandidates componentsJoinedByString:@"\n"] : @"（空）";
-        return CSMakeResult(NO, [NSString stringWithFormat:@"找不到可用的目标 Carrier Bundle：\n%@", listed], before);
+        NSString *listed = targetCandidates.count ? [targetCandidates componentsJoinedByString:@"\n"] : @"—";
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.no_candidate", @"找不到可用的目标 Carrier Bundle：\n%@"), listed], before);
     }
     return CSSwitchLinkInternal(directory, linkName, resolved, backupName, lockDirectory, unverified);
 }
@@ -625,16 +633,16 @@ CSOperationResult *CSSetBundleLinksLocked(NSString *directoryPath, BOOL locked, 
     if (!CSValidLinkName(linkName)) linkName = CSCarrier1LinkName;
     CSWorkspaceStatus *before = CSInspectWorkspace(directory, linkName);
     if (!before.directoryExists) {
-        return CSMakeResult(NO, @"找不到 BundleLinks 目录", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.dir_missing", @"找不到 BundleLinks 目录"), before);
     }
     if (!before.accessReady) {
-        return CSMakeResult(NO, before.accessError ?: @"没有 BundleLinks 的访问权限", before);
+        return CSMakeResult(NO, before.accessError ?: CSLocalized(@"engine.error.no_access", @"没有 BundleLinks 的访问权限"), before);
     }
 
     unsigned int currentMode = before.directoryMode & 0777;
     BOOL currentlyLocked = (currentMode & 0222) == 0;
     if (currentlyLocked == locked) {
-        CSOperationResult *result = CSMakeResult(YES, locked ? @"BundleLinks 已经锁定" : @"BundleLinks 已经解锁", before);
+        CSOperationResult *result = CSMakeResult(YES, locked ? CSLocalized(@"engine.success.already_locked", @"BundleLinks 已经锁定") : CSLocalized(@"engine.success.already_unlocked", @"BundleLinks 已经解锁"), before);
         result.directoryModeBefore = currentMode;
         result.directoryModeAfter = currentMode;
         result.lockedAfter = locked;
@@ -645,11 +653,12 @@ CSOperationResult *CSSetBundleLinksLocked(NSString *directoryPath, BOOL locked, 
     NSString *error = nil;
     BOOL ok = CSSetDirectoryMode(directory, targetMode, &error);
     CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
+    NSString *failureFormat = locked ? CSLocalized(@"engine.error.lock_action_failed", @"无法锁定 BundleLinks：%@")
+                                     : CSLocalized(@"engine.error.unlock_action_failed", @"无法解锁 BundleLinks：%@");
     CSOperationResult *result = CSMakeResult(
         ok,
-        ok ? (locked ? @"已锁定 BundleLinks（0555）" : @"已解锁 BundleLinks")
-           : [NSString stringWithFormat:@"无法%@ BundleLinks：%@",
-              locked ? @"锁定" : @"解锁", error ?: @"未知错误"],
+        ok ? (locked ? CSLocalized(@"engine.success.locked", @"已锁定 BundleLinks（0555）") : CSLocalized(@"engine.success.unlocked", @"已解锁 BundleLinks"))
+           : [NSString stringWithFormat:failureFormat, error ?: CSLocalized(@"common.unknown", @"未知")],
         after);
     result.directoryModeBefore = currentMode;
     result.directoryModeAfter = after.directoryMode;
@@ -665,14 +674,14 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     NSMutableArray<NSString *> *warnings = [NSMutableArray array];
     if (!CSValidLinkName(linkName)) {
-        return CSMakeResult(NO, @"不支持的卡槽链接名", CSInspectWorkspace(directory, CSCarrier1LinkName));
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名"), CSInspectWorkspace(directory, CSCarrier1LinkName));
     }
     CSWorkspaceStatus *before = CSInspectWorkspace(directory, linkName);
     if (!before.accessReady) {
-        return CSMakeResult(NO, before.accessError ?: @"没有 BundleLinks 的访问权限", before);
+        return CSMakeResult(NO, before.accessError ?: CSLocalized(@"engine.error.no_access", @"没有 BundleLinks 的访问权限"), before);
     }
     if (!CSValidBackupName(backupName)) {
-        return CSMakeResult(NO, @"备份文件名无效", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_backup_name", @"备份文件名无效"), before);
     }
 
     NSString *backupPath = [directory stringByAppendingPathComponent:backupName];
@@ -685,12 +694,12 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
         }
     }
     if (!originalBackupTarget.length) {
-        return CSMakeResult(NO, @"找不到这个备份，或它已经不是有效的符号链接", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.backup_not_found", @"找不到这个备份，或它已经不是有效的符号链接"), before);
     }
 
     struct stat backupStat;
     if (!CSLstat(backupPath, &backupStat) || !S_ISLNK(backupStat.st_mode)) {
-        return CSMakeResult(NO, @"备份已不存在或不是符号链接", before);
+        return CSMakeResult(NO, CSLocalized(@"engine.error.backup_invalid", @"备份已不存在或不是符号链接"), before);
     }
     NSDictionary<NSString *, NSNumber *> *backupIdentity = wq_identity_for_stat(&backupStat);
 
@@ -700,7 +709,9 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
     if (wasUnlocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, (originalMode & 0777) | S_IWUSR, &permissionError)) {
-            return CSMakeResult(NO, [NSString stringWithFormat:@"无法临时解锁目录：%@", permissionError ?: @"unknown"], before);
+            CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.temp_unlock_failed", @"无法临时解锁目录：%@"), permissionError ?: @"unknown"], before);
+            result.temporaryUnlockFailed = YES;
+            return result;
         }
     }
 
@@ -709,10 +720,10 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
     if (before.linkKind == CSLinkKindSymbolicLink && [before.linkTarget isEqualToString:originalBackupTarget]) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, requestedMode, &permissionError)) {
-            [warnings addObject:[NSString stringWithFormat:@"当前已指向该配置，但恢复目录权限失败：%@", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.same_target_chmod_failed", @"当前已指向该配置，但恢复目录权限失败：%@"), permissionError ?: @"unknown"]];
         }
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(YES, @"当前已经指向这个备份的配置", after);
+        CSOperationResult *result = CSMakeResult(YES, CSLocalized(@"engine.success.already_pointing", @"当前已经指向这个备份的配置"), after);
         result.backupName = backupName;
         result.previousTarget = before.linkTarget;
         result.resultingTarget = before.linkTarget;
@@ -725,7 +736,7 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
 
     if (before.linkKind != CSLinkKindSymbolicLink && before.linkKind != CSLinkKindMissing) {
         if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
-        return CSMakeResult(NO, [NSString stringWithFormat:@"当前 %@ 不是符号链接；为保护现有数据，未做修改", linkName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.link_not_symlink", @"当前 %@ 不是符号链接；为保护现有数据，未做修改"), linkName], before);
     }
 
     NSString *savedName = nil;
@@ -734,14 +745,14 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
         struct stat currentStat;
         if (!CSLstat(linkPath, &currentStat)) {
             if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
-            return CSMakeResult(NO, [NSString stringWithFormat:@"无法检查当前链接：%@", CSErrorText(errno)], before);
+            return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.check_current_failed", @"无法检查当前链接：%@"), CSErrorText(errno)], before);
         }
         currentIdentity = wq_identity_for_stat(&currentStat);
         savedName = CSUniqueReplacementName(directory, linkName);
         NSString *error = nil;
         if (!wq_rename_expecting(linkPath, savedName, currentIdentity, &error)) {
             if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
-            return CSMakeResult(NO, [NSString stringWithFormat:@"无法保存当前链接：%@", error ?: @"未知错误"], before);
+            return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.save_current_failed", @"无法保存当前链接：%@"), error ?: CSLocalized(@"common.unknown", @"未知")], before);
         }
     }
 
@@ -750,11 +761,11 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
         if (savedName) {
             BOOL putBack = wq_rename_expecting([directory stringByAppendingPathComponent:savedName],
                                                 linkName, currentIdentity, NULL);
-            if (!putBack) [warnings addObject:@"恢复失败，且未能把当前链接放回原位"];
+            if (!putBack) [warnings addObject:CSLocalized(@"engine.warn.restore_putback_failed", @"恢复失败，且未能把当前链接放回原位")];
         }
         if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:@"无法恢复备份：%@", error ?: @"未知错误"], after);
+        CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.restore_failed", @"无法恢复备份：%@"), error ?: CSLocalized(@"common.unknown", @"未知")], after);
         result.rollbackAttempted = YES;
         result.rollbackSucceeded = (after.linkKind == CSLinkKindSymbolicLink && [after.linkTarget isEqualToString:before.linkTarget]);
         result.warnings = warnings.copy;
@@ -763,19 +774,19 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
 
     NSString *readBack = CSReadLink(linkPath);
     if (![readBack isEqualToString:originalBackupTarget]) {
-        [warnings addObject:@"恢复后指向不符，正在尝试撤销"];
+        [warnings addObject:CSLocalized(@"engine.warn.restore_mismatch", @"恢复后指向不符，正在尝试撤销")];
         // The backup was renamed to the live name. Put it back and restore
         // the saved current link if possible.
         BOOL backupBack = wq_rename_expecting(linkPath, backupName, nil, NULL);
         if (savedName) {
             BOOL currentBack = wq_rename_expecting([directory stringByAppendingPathComponent:savedName],
                                                     linkName, currentIdentity, NULL);
-            if (!currentBack) [warnings addObject:@"恢复失败后未能放回原链接"];
+            if (!currentBack) [warnings addObject:CSLocalized(@"engine.warn.restore_putback_original_failed", @"恢复失败后未能放回原链接")];
         }
-        if (!backupBack) [warnings addObject:@"恢复失败后未能放回备份"];
+        if (!backupBack) [warnings addObject:CSLocalized(@"engine.warn.restore_putback_backup_failed", @"恢复失败后未能放回备份")];
         if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
         CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-        CSOperationResult *result = CSMakeResult(NO, @"无法验证恢复后的符号链接", after);
+        CSOperationResult *result = CSMakeResult(NO, CSLocalized(@"engine.error.restore_verify_failed", @"无法验证恢复后的符号链接"), after);
         result.rollbackAttempted = YES;
         result.rollbackSucceeded = (after.linkKind == CSLinkKindSymbolicLink && [after.linkTarget isEqualToString:before.linkTarget]);
         result.warnings = warnings.copy;
@@ -788,10 +799,10 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
 
     NSString *permissionError = nil;
     if (!CSSetDirectoryMode(directory, requestedMode, &permissionError)) {
-        [warnings addObject:[NSString stringWithFormat:@"恢复成功，但设置目录权限失败：%@", permissionError ?: @"unknown"]];
+        [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.restore_chmod_failed", @"恢复成功，但设置目录权限失败：%@"), permissionError ?: @"unknown"]];
     }
     CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-    CSOperationResult *result = CSMakeResult(YES, @"已恢复备份的符号链接", after);
+    CSOperationResult *result = CSMakeResult(YES, CSLocalized(@"engine.success.restored", @"已恢复备份的符号链接"), after);
     result.backupName = backupName;
     result.previousTarget = before.linkTarget;
     result.resultingTarget = originalBackupTarget;
@@ -809,22 +820,22 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
 {
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     if (!CSValidLinkName(linkName)) {
-        return CSMakeResult(NO, @"不支持的卡槽链接名", CSInspectWorkspace(directory, CSCarrier1LinkName));
+        return CSMakeResult(NO, CSLocalized(@"engine.error.invalid_slot_link", @"不支持的卡槽链接名"), CSInspectWorkspace(directory, CSCarrier1LinkName));
     }
     CSWorkspaceStatus *before = CSInspectWorkspace(directory, linkName);
     if (!before.accessReady) {
-        return CSMakeResult(NO, before.accessError ?: @"没有 BundleLinks 的访问权限", before);
+        return CSMakeResult(NO, before.accessError ?: CSLocalized(@"engine.error.no_access", @"没有 BundleLinks 的访问权限"), before);
     }
     if (before.linkKind != CSLinkKindSymbolicLink) {
-        return CSMakeResult(NO, [NSString stringWithFormat:@"当前 %@ 缺失或不是符号链接，请先恢复配置，再删除备份", linkName], before);
+        return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.delete_requires_live_link", @"当前 %@ 缺失或不是符号链接，请先恢复配置，再删除备份"), linkName], before);
     }
 
     NSOrderedSet<NSString *> *names = [NSOrderedSet orderedSetWithArray:backupNames ?: @[]];
-    if (!names.count) return CSMakeResult(NO, @"没有选择要删除的备份", before);
+    if (!names.count) return CSMakeResult(NO, CSLocalized(@"engine.error.delete_none_selected", @"没有选择要删除的备份"), before);
     NSSet<NSString *> *listed = [NSSet setWithArray:[before.backups valueForKey:@"name"]];
     for (NSString *name in names) {
         if (![listed containsObject:name]) {
-            return CSMakeResult(NO, @"找不到这个备份，或它已经不是有效的符号链接；未删除任何备份", before);
+            return CSMakeResult(NO, CSLocalized(@"engine.error.delete_not_listed", @"找不到这个备份，或它已经不是有效的符号链接；未删除任何备份"), before);
         }
     }
 
@@ -833,7 +844,9 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
     if (wasLocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, (originalMode & 0777) | S_IWUSR, &permissionError)) {
-            return CSMakeResult(NO, [NSString stringWithFormat:@"无法临时解锁目录：%@", permissionError ?: @"unknown"], before);
+            CSOperationResult *result = CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.temp_unlock_failed", @"无法临时解锁目录：%@"), permissionError ?: @"unknown"], before);
+            result.temporaryUnlockFailed = YES;
+            return result;
         }
     }
 
@@ -846,25 +859,25 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
         if (!CSLstat(path, &st)) {
             error = CSErrorText(errno);
         } else if (!S_ISLNK(st.st_mode)) {
-            error = @"已经不是符号链接";
+            error = CSLocalized(@"engine.error.not_symlink_anymore", @"已经不是符号链接");
         } else if (wq_delete_expecting(path, wq_identity_for_stat(&st), &error)) {
             deleted++;
             continue;
         }
-        [warnings addObject:[NSString stringWithFormat:@"%@ 未能删除：%@", name, error ?: @"unknown"]];
+        [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.delete_item_failed", @"%@ 未能删除：%@"), name, error ?: @"unknown"]];
     }
     BOOL ok = deleted == names.count;
 
     if (wasLocked) {
         NSString *permissionError = nil;
         if (!CSSetDirectoryMode(directory, originalMode & 0777, &permissionError)) {
-            [warnings addObject:[NSString stringWithFormat:@"恢复目录权限失败，BundleLinks 目前没有锁定：%@", permissionError ?: @"unknown"]];
+            [warnings addObject:[NSString stringWithFormat:CSLocalized(@"engine.warn.delete_relock_failed", @"恢复目录权限失败，BundleLinks 目前没有锁定：%@"), permissionError ?: @"unknown"]];
         }
     }
 
     CSWorkspaceStatus *after = CSInspectWorkspace(directory, linkName);
-    NSString *message = ok ? [NSString stringWithFormat:@"已删除 %lu 份备份", (unsigned long)deleted]
-                           : [NSString stringWithFormat:@"已删除 %lu 份备份，%lu 份未能删除",
+    NSString *message = ok ? [NSString stringWithFormat:CSLocalized(@"engine.success.deleted_all", @"已删除 %lu 份备份"), (unsigned long)deleted]
+                           : [NSString stringWithFormat:CSLocalized(@"engine.error.deleted_partial", @"已删除 %lu 份备份，%lu 份未能删除"),
                               (unsigned long)deleted, (unsigned long)(names.count - deleted)];
     CSOperationResult *result = CSMakeResult(ok, message, after);
     result.directoryModeBefore = originalMode;
@@ -876,10 +889,10 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
 
 NSString *CSDisplayNameForTarget(NSString *target)
 {
-    if (!target.length) return @"未知配置";
+    if (!target.length) return CSLocalized(@"carrier.unknown.short", @"未知配置");
     NSString *trimmed = [target hasSuffix:@"/"] ? [target substringToIndex:target.length - 1] : target;
     NSString *name = trimmed.lastPathComponent;
-    if ([name isEqualToString:@"46000"] || [name isEqualToString:@"CMCC_cn.bundle"]) return @"中国移动 CMCC";
+    if ([name isEqualToString:@"46000"] || [name isEqualToString:@"CMCC_cn.bundle"]) return CSLocalized(@"carrier.cmcc.title", @"中国移动 CMCC");
     if ([name isEqualToString:@"45412"] || [name isEqualToString:@"CMCC_hk.bundle"]) return @"CMHK";
     if ([name isEqualToString:@"45501"] || [name isEqualToString:@"CTM_mo.bundle"]) return @"CTM";
     if ([name isEqualToString:@"NonPublicNetwork.bundle"]) return @"NonPublicNetwork";
