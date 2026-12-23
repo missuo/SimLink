@@ -7,11 +7,12 @@ final class LogDetailViewController: UIViewController {
 
     private lazy var copyBarItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
-            title: L10n.tr("common.copy"),
+            image: UIImage(systemName: "doc.on.doc"),
             style: .plain,
             target: self,
             action: #selector(handleCopy)
         )
+        item.accessibilityLabel = L10n.tr("common.copy")
         item.accessibilityIdentifier = "log-detail-copy-button"
         return item
     }()
@@ -113,9 +114,13 @@ final class LogDetailViewController: UIViewController {
         guard !log.isEmpty else { return }
         UIPasteboard.general.string = log
         Haptics.success()
-        copyBarItem.title = L10n.tr("common.copied")
+        copyBarItem.image = UIImage(systemName: "checkmark")
+        copyBarItem.tintColor = .systemGreen
+        copyBarItem.accessibilityLabel = L10n.tr("common.copied")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
-            self?.copyBarItem.title = L10n.tr("common.copy")
+            self?.copyBarItem.image = UIImage(systemName: "doc.on.doc")
+            self?.copyBarItem.tintColor = nil
+            self?.copyBarItem.accessibilityLabel = L10n.tr("common.copy")
         }
     }
 

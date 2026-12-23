@@ -42,11 +42,12 @@ final class DiagnosticsViewController: UITableViewController {
 
     private lazy var copyBarItem: UIBarButtonItem = {
         let item = UIBarButtonItem(
-            title: L10n.tr("common.copy"),
+            image: UIImage(systemName: "doc.on.doc"),
             style: .plain,
             target: self,
             action: #selector(handleCopy)
         )
+        item.accessibilityLabel = L10n.tr("common.copy")
         item.accessibilityIdentifier = "diagnostics-copy-button"
         return item
     }()
@@ -250,11 +251,15 @@ final class DiagnosticsViewController: UITableViewController {
         UIPasteboard.general.string = store.diagnosticsText
         Haptics.success()
         copiedRecently = true
-        copyBarItem.title = L10n.tr("common.copied")
+        copyBarItem.image = UIImage(systemName: "checkmark")
+        copyBarItem.tintColor = .systemGreen
+        copyBarItem.accessibilityLabel = L10n.tr("common.copied")
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
             guard let self else { return }
             self.copiedRecently = false
-            self.copyBarItem.title = L10n.tr("common.copy")
+            self.copyBarItem.image = UIImage(systemName: "doc.on.doc")
+            self.copyBarItem.tintColor = nil
+            self.copyBarItem.accessibilityLabel = L10n.tr("common.copy")
         }
     }
 
