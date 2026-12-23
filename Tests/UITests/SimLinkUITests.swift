@@ -12,6 +12,34 @@ final class SimLinkUITests: XCTestCase {
         return app
     }
 
+    private func tapTab(_ identifier: String, in app: XCUIApplication) {
+        let tabBarButton = app.tabBars.buttons[identifier]
+        if tabBarButton.waitForExistence(timeout: 2) {
+            tabBarButton.tap()
+            return
+        }
+        // iPhone Duo places tabs inside the vertical side bar rather than a bottom TabBar.
+        let sideBarButton = app.buttons[identifier]
+        XCTAssertTrue(sideBarButton.waitForExistence(timeout: 4), "missing tab button: \(identifier)")
+        sideBarButton.tap()
+    }
+
+    private func tapBack(in app: XCUIApplication, fallbackTitles: [String] = ["BackButton", "Back", "返回", "诊断", "Diagnostics"]) {
+        let navBack = app.navigationBars.buttons.element(boundBy: 0)
+        if navBack.exists && navBack.isHittable {
+            navBack.tap()
+            return
+        }
+        for title in fallbackTitles {
+            let button = app.buttons[title]
+            if button.exists && button.isHittable {
+                button.tap()
+                return
+            }
+        }
+        XCTFail("Could not locate Back button in navigation bar or vertical side bar")
+    }
+
     private func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, downward: Bool = true) -> Bool {
         for _ in 0..<12 {
             if element.exists && element.isHittable { return true }
@@ -107,7 +135,7 @@ final class SimLinkUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["当前模式：不可用（worse_query 与 hotd0g 均无法运行）"].exists)
-        app.tabBars.buttons["tab-diagnostics"].tap()
+        tapTab("tab-diagnostics", in: app)
         XCTAssertTrue(app.navigationBars["诊断"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["文件访问"].exists)
         XCTAssertTrue(app.buttons["diagnostics-copy-button"].exists)
@@ -124,16 +152,16 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["访问日志"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["log-detail-copy-button"].exists)
         XCTAssertTrue(app.buttons["log-detail-share-button"].exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tapBack(in: app)
 
-        app.tabBars.buttons["tab-switch"].tap()
+        tapTab("tab-switch", in: app)
         XCTAssertTrue(app.staticTexts["尚未取得文件访问权限"].waitForExistence(timeout: 3))
     }
 
     func testBackupsTabAndRestoreFlow() {
         let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup"])
 
-        app.tabBars.buttons["tab-backups"].tap()
+        tapTab("tab-backups", in: app)
         XCTAssertTrue(app.navigationBars["备份"].waitForExistence(timeout: 4))
 
         let restore = app.buttons["restore-backup-button"]
@@ -152,7 +180,7 @@ final class SimLinkUITests: XCTestCase {
     func testDeleteOldAndSingleBackups() {
         let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup", "--demo-old-backups"])
 
-        app.tabBars.buttons["tab-backups"].tap()
+        tapTab("tab-backups", in: app)
         XCTAssertTrue(app.navigationBars["备份"].waitForExistence(timeout: 4))
 
         let cleanUp = app.cells["delete-old-backups-button"]
@@ -232,13 +260,31 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["SimLink"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["Mode: worse_query"].exists)
 
-        app.tabBars.buttons["tab-backups"].tap()
+        tapTab("tab-backups", in: app)
         XCTAssertTrue(app.navigationBars["Backups"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.buttons["restore-backup-button"].exists)
 
-        app.tabBars.buttons["tab-diagnostics"].tap()
+        tapTab("tab-diagnostics", in: app)
         XCTAssertTrue(app.navigationBars["Diagnostics"].waitForExistence(timeout: 4))
         XCTAssertTrue(app.staticTexts["File Access"].exists)
         XCTAssertTrue(app.staticTexts["Ready"].exists)
+    }
+
+    func testUpdatePromptAndDiagnosticsUpdateRow() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-update-available"])
+
+        let alert = app.alerts["发现新版本 v2.1.0"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 6))
+        XCTAssertTrue(alert.buttons["跳转 LCSign 安装"].exists)
+        XCTAssertTrue(alert.buttons["查看 GitHub 发布页"].exists)
+        alert.buttons["稍后"].tap()
+
+        tapTab("tab-diagnostics", in: app)
+        let updateRow = app.cells["diagnostics-update-row"]
+        XCTAssertTrue(scrollUntilHittable(updateRow, in: app))
+        updateRow.tap()
+
+        XCTAssertTrue(alert.waitForExistence(timeout: 4))
+        alert.buttons["稍后"].tap()
     }
 }

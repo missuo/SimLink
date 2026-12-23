@@ -1,24 +1,32 @@
 import UIKit
 
-final class BackupsViewController: UITableViewController {
-    private enum Section {
-        case slot
-        case cleanup
-        case backup(index: Int)
-        case empty
-    }
-
+final class BackupsViewController: DuoAdaptiveSplitViewController {
     private let store: SimLinkStore
+    private let primaryPane: BackupsPaneTableViewController
+    private let secondaryPane: BackupsPaneTableViewController
     private var observationID: UUID?
-    private var activeSections: [Section] = []
+
+    private lazy var slotMenuBarItem: UIBarButtonItem = LiquidGlass.makeMenuBarButtonItem(
+        title: L10n.tr("backups.section.slot"),
+        systemImage: "simcard",
+        priority: .high,
+        identifier: "backups-slot-menu"
+    )
+
+    private lazy var refreshBarItem: UIBarButtonItem = LiquidGlass.makeBarButtonItem(
+        title: L10n.tr("common.refresh"),
+        systemImage: "arrow.clockwise",
+        target: self,
+        action: #selector(handleRefresh),
+        priority: .standard
+    )
 
     init(store: SimLinkStore) {
         self.store = store
-        super.init(style: .insetGrouped)
+        self.primaryPane = BackupsPaneTableViewController(store: store, mode: .all)
+        self.secondaryPane = BackupsPaneTableViewController(store: store, mode: .backupsList)
+        super.init(primary: primaryPane, secondary: secondaryPane)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
 
     deinit {
         if let observationID { store.removeObserver(observationID) }
@@ -28,23 +36,22 @@ final class BackupsViewController: UITableViewController {
         super.viewDidLoad()
         navigationItem.title = L10n.tr("tab.backups")
         navigationItem.largeTitleDisplayMode = .always
+        navigationItem.rightBarButtonItems = [refreshBarItem, slotMenuBarItem]
+        LiquidGlass.configureVerticalBar(for: navigationItem, compression: .prefersTabBar)
 
-        tableView.backgroundColor = .systemGroupedBackground
-        tableView.cellLayoutMarginsFollowReadableWidth = true
-        tableView.contentInset.bottom = 20
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 140
-        tableView.sectionHeaderHeight = UITableView.automaticDimension
-        tableView.sectionFooterHeight = UITableView.automaticDimension
+        for pane in [primaryPane, secondaryPane] {
+            pane.onConfirmRestore = { [weak self] item in
+                self?.confirmRestore(item)
+            }
+            pane.onConfirmDelete = { [weak self] item in
+                self?.confirmDelete(item)
+            }
+            pane.onConfirmCleanup = { [weak self] in
+                self?.confirmCleanUpOldBackups()
+            }
+        }
 
-        tableView.register(SlotSegmentedCell.self, forCellReuseIdentifier: SlotSegmentedCell.reuseID)
-        tableView.register(BackupItemCell.self, forCellReuseIdentifier: BackupItemCell.reuseID)
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "CleanupCell")
-        tableView.register(EmptyBackupsCell.self, forCellReuseIdentifier: EmptyBackupsCell.reuseID)
-
-        let pullRefresh = UIRefreshControl()
-        pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
-        refreshControl = pullRefresh
+        registerScrollViews(primary: primaryPane.tableView, secondary: secondaryPane.tableView)
 
         observationID = store.addObserver(self) { [weak self] _ in
             self?.syncUI()
@@ -52,38 +59,39 @@ final class BackupsViewController: UITableViewController {
         syncUI()
     }
 
-    private func rebuildSections() {
-        var next: [Section] = [.slot]
-        if store.backups.isEmpty {
-            next.append(.empty)
-        } else {
-            if !store.oldAutomaticBackups.isEmpty {
-                next.append(.cleanup)
-            }
-            for index in store.backups.indices {
-                next.append(.backup(index: index))
-            }
-        }
-        activeSections = next
+    override func adaptiveLayoutDidChange(to layout: DuoSplitLayout) {
+        primaryPane.setMode(layout.isSplit ? .slotAndCleanup : .all)
+        secondaryPane.syncUI()
     }
 
     private func syncUI() {
-        rebuildSections()
-        if !store.isRefreshing, refreshControl?.isRefreshing == true {
-            refreshControl?.endRefreshing()
-        }
-        UIView.performWithoutAnimation {
-            tableView.reloadData()
+        updateNavBarState()
+        primaryPane.syncUI()
+        if currentLayout.isSplit {
+            secondaryPane.syncUI()
         }
     }
 
-    @objc private func handlePullRefresh() {
-        store.refresh()
-        if store.isDemoMode {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.refreshControl?.endRefreshing()
+    private func updateNavBarState() {
+        LiquidGlass.setSubtitle("\(store.selectedSlot.title) · \(store.selectedSlot.linkName)", on: navigationItem)
+        refreshBarItem.isEnabled = !store.isWorking && !store.isRefreshing
+        slotMenuBarItem.isEnabled = !store.isWorking
+        slotMenuBarItem.menu = UIMenu(children: CarrierSlot.allCases.map { slot in
+            let descriptor = store.descriptor(for: slot)
+            let title = descriptor.isKnown ? "\(slot.title) · \(descriptor.shortName)" : slot.title
+            return UIAction(
+                title: title,
+                state: store.selectedSlot == slot ? .on : .off
+            ) { [weak self] _ in
+                Haptics.selection()
+                self?.store.selectSlot(slot)
             }
-        }
+        })
+    }
+
+    @objc private func handleRefresh() {
+        Haptics.light()
+        store.refresh()
     }
 
     // MARK: - Confirmation Alerts
@@ -148,6 +156,122 @@ final class BackupsViewController: UITableViewController {
         })
         present(alert, animated: true)
     }
+}
+
+private final class BackupsPaneTableViewController: UITableViewController {
+    enum PaneMode {
+        case all
+        case slotAndCleanup
+        case backupsList
+    }
+
+    private enum Section {
+        case slot
+        case slotSummary
+        case cleanup
+        case backup(index: Int)
+        case empty
+    }
+
+    private let store: SimLinkStore
+    private var mode: PaneMode
+    private var activeSections: [Section] = []
+
+    var onConfirmRestore: ((CSBackupItem) -> Void)?
+    var onConfirmDelete: ((CSBackupItem) -> Void)?
+    var onConfirmCleanup: (() -> Void)?
+
+    init(store: SimLinkStore, mode: PaneMode) {
+        self.store = store
+        self.mode = mode
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.backgroundColor = .systemGroupedBackground
+        tableView.cellLayoutMarginsFollowReadableWidth = (mode == .all)
+        tableView.contentInset.bottom = 24
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 140
+        tableView.sectionHeaderHeight = UITableView.automaticDimension
+        tableView.sectionFooterHeight = UITableView.automaticDimension
+
+        tableView.register(SlotSegmentedCell.self, forCellReuseIdentifier: SlotSegmentedCell.reuseID)
+        tableView.register(KeyValueRowCell.self, forCellReuseIdentifier: KeyValueRowCell.reuseID)
+        tableView.register(BackupItemCell.self, forCellReuseIdentifier: BackupItemCell.reuseID)
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "CleanupCell")
+        tableView.register(EmptyBackupsCell.self, forCellReuseIdentifier: EmptyBackupsCell.reuseID)
+
+        let pullRefresh = UIRefreshControl()
+        pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
+        refreshControl = pullRefresh
+
+        rebuildSections()
+    }
+
+    func setMode(_ newMode: PaneMode) {
+        guard mode != newMode else { return }
+        mode = newMode
+        tableView.cellLayoutMarginsFollowReadableWidth = (mode == .all)
+        syncUI()
+    }
+
+    func syncUI() {
+        rebuildSections()
+        if !store.isRefreshing, refreshControl?.isRefreshing == true {
+            refreshControl?.endRefreshing()
+        }
+        guard isViewLoaded else { return }
+        UIView.performWithoutAnimation {
+            tableView.reloadData()
+        }
+    }
+
+    private func rebuildSections() {
+        var next: [Section] = []
+        switch mode {
+        case .all:
+            next.append(.slot)
+            if store.backups.isEmpty {
+                next.append(.empty)
+            } else {
+                if !store.oldAutomaticBackups.isEmpty {
+                    next.append(.cleanup)
+                }
+                for index in store.backups.indices {
+                    next.append(.backup(index: index))
+                }
+            }
+        case .slotAndCleanup:
+            next.append(.slot)
+            next.append(.slotSummary)
+            if !store.oldAutomaticBackups.isEmpty {
+                next.append(.cleanup)
+            }
+        case .backupsList:
+            if store.backups.isEmpty {
+                next.append(.empty)
+            } else {
+                for index in store.backups.indices {
+                    next.append(.backup(index: index))
+                }
+            }
+        }
+        activeSections = next
+    }
+
+    @objc private func handlePullRefresh() {
+        store.refresh()
+        if store.isDemoMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.refreshControl?.endRefreshing()
+            }
+        }
+    }
 
     // MARK: - UITableViewDataSource
 
@@ -159,6 +283,8 @@ final class BackupsViewController: UITableViewController {
         switch activeSections[section] {
         case .slot, .cleanup, .backup, .empty:
             return 1
+        case .slotSummary:
+            return 3
         }
     }
 
@@ -166,6 +292,8 @@ final class BackupsViewController: UITableViewController {
         switch activeSections[section] {
         case .slot:
             return L10n.tr("backups.section.slot")
+        case .slotSummary:
+            return L10n.tr("diag.section.status")
         case .cleanup:
             return L10n.tr("backups.section.cleanup")
         case .backup(let index):
@@ -177,7 +305,9 @@ final class BackupsViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch activeSections[section] {
-        case .backup(let index) where index == store.backups.count - 1:
+        case .slotSummary:
+            return L10n.tr("backups.footer.info", store.selectedSlot.title, store.selectedSlot.linkName)
+        case .backup(let index) where mode == .all && index == store.backups.count - 1:
             return L10n.tr("backups.footer.info", store.selectedSlot.title, store.selectedSlot.linkName)
         default:
             return nil
@@ -210,6 +340,32 @@ final class BackupsViewController: UITableViewController {
             )
             cell.onSlotChanged = { [weak self] slot in
                 self?.store.selectSlot(slot)
+            }
+            return cell
+
+        case .slotSummary:
+            let cell = tableView.dequeueReusableCell(withIdentifier: KeyValueRowCell.reuseID, for: indexPath) as! KeyValueRowCell
+            switch indexPath.row {
+            case 0:
+                let desc = store.currentDescriptor
+                let value = desc.isKnown ? "\(desc.fullName) · \(desc.code)" : L10n.tr("common.not_detected")
+                cell.configure(key: L10n.tr("diag.row.current_target"), value: value)
+            case 1:
+                let dirMode = store.status?.directoryModeString ?? "—"
+                let locked = store.isDirectoryLocked
+                let desc = locked ? L10n.tr("diag.value.locked") : L10n.tr("diag.value.writable")
+                cell.configure(
+                    key: L10n.tr("diag.row.dir_mode"),
+                    value: "\(dirMode) · \(desc)",
+                    tint: locked ? .systemOrange : .systemGreen,
+                    monospaced: true
+                )
+            default:
+                cell.configure(
+                    key: L10n.tr("diag.row.backups"),
+                    value: "\(store.backups.count)",
+                    monospaced: true
+                )
             }
             return cell
 
@@ -248,10 +404,10 @@ final class BackupsViewController: UITableViewController {
                 isWorking: store.isWorking
             )
             cell.onRestore = { [weak self] in
-                self?.confirmRestore(item)
+                self?.onConfirmRestore?(item)
             }
             cell.onDelete = { [weak self] in
-                self?.confirmDelete(item)
+                self?.onConfirmDelete?(item)
             }
             return cell
 
@@ -267,7 +423,7 @@ final class BackupsViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         if case .cleanup = activeSections[indexPath.section], !store.isWorking {
-            confirmCleanUpOldBackups()
+            onConfirmCleanup?()
         }
     }
 
@@ -278,7 +434,7 @@ final class BackupsViewController: UITableViewController {
         guard case .backup(let index) = activeSections[indexPath.section], !store.isWorking else { return nil }
         let item = store.backups[index]
         let deleteAction = UIContextualAction(style: .destructive, title: L10n.tr("common.delete")) { [weak self] _, _, done in
-            self?.confirmDelete(item)
+            self?.onConfirmDelete?(item)
             done(true)
         }
         return UISwipeActionsConfiguration(actions: [deleteAction])

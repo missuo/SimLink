@@ -196,6 +196,26 @@
 "diag.action.recheck" = "重新偵測";
 "diag.action.rechecking" = "偵測中…";
 "diag.action.pick_folder" = "選擇中繼資料夾";
+
+/* Updates & LCSign */
+"update.action.check" = "檢查更新";
+"update.action.checking" = "正在檢查更新…";
+"update.action.install_available" = "更新至 %@（跳轉 LCSign 安裝）";
+"update.action.install_lcsign" = "跳轉 LCSign 安裝";
+"update.action.view_release" = "檢視 GitHub 發佈頁";
+"update.action.skip" = "略過此版本";
+"update.action.later" = "稍後";
+"update.prompt.title" = "發現新版本 %@";
+"update.prompt.versions" = "目前版本 v%@ → 最新版本 %@";
+"update.prompt.lcsign_hint" = "將透過 loadcontroller:// 跳轉至 LCSign 匯入 %@。";
+"update.up_to_date.title" = "已是最新版本";
+"update.up_to_date.message" = "目前 SimLink v%@ 已經是最新正式版本。";
+"update.check_failed.title" = "檢查更新失敗";
+"update.lcsign_unavailable.title" = "無法開啟 LCSign";
+"update.lcsign_unavailable.message" = "未能喚起 LCSign（loadcontroller://）。你可以改為前往 GitHub 發佈頁手動下載 IPA。";
+"update.error.invalid_response" = "伺服器回傳無效回應";
+"update.error.http_status" = "GitHub API 回傳狀態碼 %d";
+"update.error.missing_asset" = "最新版本中找不到可安裝的 IPA 檔案";
 "diag.footer.channels" = "標準版內建 worse_query 與 hotd0g 兩條存取通道：worse_query 需要簽名含 App Group 並優先使用；失敗時自動回退 hotd0g。hotd0g 在 iOS 18 / 27 需選擇一個「我的 iPhone」中的資料夾作為 FileProvider 中繼。TrollStore 版使用 no-sandbox，不需中繼。";
 "diag.footer.privacy" = "診斷內容僅在本機產生，不會自動上傳。";
 "diag.log.empty" = "（暫無日誌）";
@@ -220,7 +240,7 @@
 "summary.label.backup_saved" = "已儲存備份";
 "summary.label.backup_used" = "已使用的備份";
 "summary.label.displaced" = "已保留原連結";
-"summary.restart_notice" = "重新開機後生效";
+"summary.restart_notice" = "請手動重新開機後生效";
 
 /* Alerts & Errors */
 "alert.switch_failed" = "切換失敗";

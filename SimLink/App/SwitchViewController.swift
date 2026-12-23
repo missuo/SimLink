@@ -1,27 +1,36 @@
 import UIKit
 
-final class SwitchViewController: UITableViewController {
-    private enum Section: Int {
-        case access
-        case slot
-        case target
-        case permissions
-        case checklist
-        case action
-    }
-
+final class SwitchViewController: DuoAdaptiveSplitViewController {
     private let store: SimLinkStore
+    private let primaryPane: SwitchPaneTableViewController
+    private let secondaryPane: SwitchPaneTableViewController
     private var observationID: UUID?
-    private var activeSections: [Section] = []
     private var didAutoScrollDemo = false
+
+    private lazy var lockBarItem: UIBarButtonItem = LiquidGlass.makeBarButtonItem(
+        title: L10n.tr("switch.lock.master.title"),
+        systemImage: "lock.open.fill",
+        target: self,
+        action: #selector(handleLockTapped),
+        priority: .high,
+        identifier: "nav-lock-button"
+    )
+
+    private lazy var refreshBarItem: UIBarButtonItem = LiquidGlass.makeBarButtonItem(
+        title: L10n.tr("common.refresh"),
+        systemImage: "arrow.clockwise",
+        target: self,
+        action: #selector(handleRefreshTapped),
+        priority: .standard,
+        identifier: "nav-refresh-button"
+    )
 
     init(store: SimLinkStore) {
         self.store = store
-        super.init(style: .insetGrouped)
+        self.primaryPane = SwitchPaneTableViewController(store: store, mode: .all)
+        self.secondaryPane = SwitchPaneTableViewController(store: store, mode: .controls)
+        super.init(primary: primaryPane, secondary: secondaryPane)
     }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { nil }
 
     deinit {
         if let observationID { store.removeObserver(observationID) }
@@ -31,32 +40,24 @@ final class SwitchViewController: UITableViewController {
         super.viewDidLoad()
         navigationItem.title = L10n.tr("app.name")
         navigationItem.largeTitleDisplayMode = .always
+        navigationItem.rightBarButtonItems = [refreshBarItem, lockBarItem]
+        LiquidGlass.configureVerticalBar(for: navigationItem, compression: .prefersTabBar)
 
-        tableView.backgroundColor = .systemGroupedBackground
-        tableView.cellLayoutMarginsFollowReadableWidth = true
-        tableView.contentInset.bottom = 20
-        tableView.rowHeight = UITableView.automaticDimension
-        tableView.estimatedRowHeight = 64
-        tableView.sectionHeaderHeight = UITableView.automaticDimension
-        tableView.sectionFooterHeight = UITableView.automaticDimension
-        tableView.estimatedSectionHeaderHeight = 32
-        tableView.estimatedSectionFooterHeight = 28
+        primaryPane.onRequestSwitchConfirmation = { [weak self] in
+            self?.presentSwitchConfirmation()
+        }
+        primaryPane.onRequestCellularGuide = { [weak self] in
+            self?.presentCellularSettingsGuide()
+        }
+        secondaryPane.onRequestSwitchConfirmation = { [weak self] in
+            self?.presentSwitchConfirmation()
+        }
+        secondaryPane.onRequestCellularGuide = { [weak self] in
+            self?.presentCellularSettingsGuide()
+        }
 
-        tableView.register(AccessBannerCell.self, forCellReuseIdentifier: AccessBannerCell.reuseID)
-        tableView.register(SlotSegmentedCell.self, forCellReuseIdentifier: SlotSegmentedCell.reuseID)
-        tableView.register(StatusOverviewCell.self, forCellReuseIdentifier: StatusOverviewCell.reuseID)
-        tableView.register(TargetOptionCell.self, forCellReuseIdentifier: TargetOptionCell.reuseID)
-        tableView.register(SwitchOptionCell.self, forCellReuseIdentifier: SwitchOptionCell.reuseID)
-        tableView.register(ChecklistOptionCell.self, forCellReuseIdentifier: ChecklistOptionCell.reuseID)
-        tableView.register(PrimaryActionCell.self, forCellReuseIdentifier: PrimaryActionCell.reuseID)
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "ActionTextCell")
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "LoadingCell")
+        registerScrollViews(primary: primaryPane.tableView, secondary: secondaryPane.tableView)
 
-        let pullRefresh = UIRefreshControl()
-        pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
-        refreshControl = pullRefresh
-
-        rebuildSections()
         observationID = store.addObserver(self) { [weak self] _ in
             self?.syncUI()
         }
@@ -69,48 +70,53 @@ final class SwitchViewController: UITableViewController {
         if !didAutoScrollDemo && ProcessInfo.processInfo.arguments.contains("--demo-scroll-bottom") {
             didAutoScrollDemo = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-                guard let self else { return }
-                let lastSection = max(0, self.tableView.numberOfSections - 1)
-                let lastRow = max(0, self.tableView.numberOfRows(inSection: lastSection) - 1)
-                self.tableView.scrollToRow(at: IndexPath(row: lastRow, section: lastSection), at: .bottom, animated: true)
+                guard let self,
+                      let targetTable = (self.currentLayout.isSplit ? self.secondaryPane.tableView : self.primaryPane.tableView) else {
+                    return
+                }
+                let lastSection = max(0, targetTable.numberOfSections - 1)
+                let lastRow = max(0, targetTable.numberOfRows(inSection: lastSection) - 1)
+                targetTable.scrollToRow(at: IndexPath(row: lastRow, section: lastSection), at: .bottom, animated: true)
             }
         }
         #endif
     }
 
-    private func rebuildSections() {
-        var next: [Section] = []
-        if let status = store.status, !status.accessReady {
-            next.append(.access)
-        }
-        next.append(contentsOf: [.slot, .target, .permissions, .checklist, .action])
-        activeSections = next
+    override func adaptiveLayoutDidChange(to layout: DuoSplitLayout) {
+        primaryPane.setMode(layout.isSplit ? .overview : .all)
+        secondaryPane.syncUI()
     }
 
     private func syncUI() {
-        rebuildSections()
-        if !store.isRefreshing, refreshControl?.isRefreshing == true {
-            refreshControl?.endRefreshing()
-        }
-        UIView.performWithoutAnimation {
-            tableView.reloadData()
+        updateNavBarState()
+        primaryPane.syncUI()
+        if currentLayout.isSplit {
+            secondaryPane.syncUI()
         }
     }
 
-    private var showsUseDataSlotRow: Bool {
-        guard let detected = store.autoDetectedSlot else { return false }
-        return detected != store.selectedSlot
+    private func updateNavBarState() {
+        LiquidGlass.setSubtitle("\(store.selectedSlot.title) · \(store.activeModeValue)", on: navigationItem)
+
+        let ready = store.status?.accessReady ?? false
+        let locked = store.isDirectoryLocked
+        lockBarItem.image = UIImage(systemName: locked ? "lock.fill" : "lock.open.fill")
+        lockBarItem.tintColor = ready ? (locked ? .systemOrange : .systemGreen) : .tertiaryLabel
+        lockBarItem.isEnabled = ready && !store.isWorking && !store.isRefreshing
+
+        refreshBarItem.isEnabled = !store.isWorking && !store.isRefreshing
     }
 
     // MARK: - Actions
 
-    @objc private func handlePullRefresh() {
+    @objc private func handleLockTapped() {
+        Haptics.light()
+        store.setBundleLinksLocked(!store.isDirectoryLocked)
+    }
+
+    @objc private func handleRefreshTapped() {
+        Haptics.light()
         store.refresh()
-        if store.isDemoMode {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-                self?.refreshControl?.endRefreshing()
-            }
-        }
     }
 
     private func presentSwitchConfirmation() {
@@ -134,6 +140,119 @@ final class SwitchViewController: UITableViewController {
         )
         alert.addAction(UIAlertAction(title: L10n.tr("common.ok"), style: .default))
         present(alert, animated: true)
+    }
+}
+
+private final class SwitchPaneTableViewController: UITableViewController {
+    enum PaneMode {
+        case all
+        case overview
+        case controls
+    }
+
+    private enum Section: Int {
+        case access
+        case slot
+        case target
+        case permissions
+        case checklist
+        case action
+    }
+
+    private let store: SimLinkStore
+    private var mode: PaneMode
+    private var activeSections: [Section] = []
+
+    var onRequestSwitchConfirmation: (() -> Void)?
+    var onRequestCellularGuide: (() -> Void)?
+
+    init(store: SimLinkStore, mode: PaneMode) {
+        self.store = store
+        self.mode = mode
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.backgroundColor = .systemGroupedBackground
+        tableView.cellLayoutMarginsFollowReadableWidth = (mode == .all)
+        tableView.contentInset.bottom = 24
+        tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedRowHeight = 64
+        tableView.sectionHeaderHeight = UITableView.automaticDimension
+        tableView.sectionFooterHeight = UITableView.automaticDimension
+        tableView.estimatedSectionHeaderHeight = 32
+        tableView.estimatedSectionFooterHeight = 28
+
+        tableView.register(AccessBannerCell.self, forCellReuseIdentifier: AccessBannerCell.reuseID)
+        tableView.register(SlotSegmentedCell.self, forCellReuseIdentifier: SlotSegmentedCell.reuseID)
+        tableView.register(StatusOverviewCell.self, forCellReuseIdentifier: StatusOverviewCell.reuseID)
+        tableView.register(TargetOptionCell.self, forCellReuseIdentifier: TargetOptionCell.reuseID)
+        tableView.register(SwitchOptionCell.self, forCellReuseIdentifier: SwitchOptionCell.reuseID)
+        tableView.register(ChecklistOptionCell.self, forCellReuseIdentifier: ChecklistOptionCell.reuseID)
+        tableView.register(PrimaryActionCell.self, forCellReuseIdentifier: PrimaryActionCell.reuseID)
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "ActionTextCell")
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "LoadingCell")
+
+        let pullRefresh = UIRefreshControl()
+        pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
+        refreshControl = pullRefresh
+
+        rebuildSections()
+    }
+
+    func setMode(_ newMode: PaneMode) {
+        guard mode != newMode else { return }
+        mode = newMode
+        tableView.cellLayoutMarginsFollowReadableWidth = (mode == .all)
+        syncUI()
+    }
+
+    func syncUI() {
+        rebuildSections()
+        if !store.isRefreshing, refreshControl?.isRefreshing == true {
+            refreshControl?.endRefreshing()
+        }
+        guard isViewLoaded else { return }
+        UIView.performWithoutAnimation {
+            tableView.reloadData()
+        }
+    }
+
+    private func rebuildSections() {
+        var next: [Section] = []
+        switch mode {
+        case .all:
+            if let status = store.status, !status.accessReady {
+                next.append(.access)
+            }
+            next.append(contentsOf: [.slot, .target, .permissions, .checklist, .action])
+        case .overview:
+            if let status = store.status, !status.accessReady {
+                next.append(.access)
+            }
+            next.append(contentsOf: [.slot, .target])
+        case .controls:
+            next.append(contentsOf: [.permissions, .checklist, .action])
+        }
+        activeSections = next
+    }
+
+    private var showsUseDataSlotRow: Bool {
+        guard let detected = store.autoDetectedSlot else { return false }
+        return detected != store.selectedSlot
+    }
+
+    @objc private func handlePullRefresh() {
+        store.refresh()
+        if store.isDemoMode {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                self?.refreshControl?.endRefreshing()
+            }
+        }
     }
 
     // MARK: - UITableViewDataSource
@@ -296,14 +415,14 @@ final class SwitchViewController: UITableViewController {
             if indexPath.row == 0 {
                 let ready = store.status?.accessReady ?? false
                 let locked = store.isDirectoryLocked
-                let mode = store.status?.directoryModeString ?? "—"
+                let modeText = store.status?.directoryModeString ?? "—"
                 let subtitle: String
                 if !ready {
                     subtitle = L10n.tr("switch.lock.master.unavailable")
                 } else if locked {
-                    subtitle = L10n.tr("switch.lock.master.locked", mode)
+                    subtitle = L10n.tr("switch.lock.master.locked", modeText)
                 } else {
-                    subtitle = L10n.tr("switch.lock.master.unlocked", mode)
+                    subtitle = L10n.tr("switch.lock.master.unlocked", modeText)
                 }
                 cell.configure(
                     title: L10n.tr("switch.lock.master.title"),
@@ -379,7 +498,7 @@ final class SwitchViewController: UITableViewController {
                 isWorking: store.isWorking
             )
             cell.onTap = { [weak self] in
-                self?.presentSwitchConfirmation()
+                self?.onRequestSwitchConfirmation?()
             }
             return cell
         }
@@ -416,7 +535,7 @@ final class SwitchViewController: UITableViewController {
                 Haptics.selection()
                 store.toggleAcceptsRestart()
             case 3:
-                presentCellularSettingsGuide()
+                onRequestCellularGuide?()
             default:
                 break
             }

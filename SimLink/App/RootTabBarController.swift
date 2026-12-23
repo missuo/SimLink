@@ -14,6 +14,7 @@ final class RootTabBarController: UITabBarController, UIDocumentPickerDelegate {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        LiquidGlass.configureTabBarController(self)
 
         let switchVC = SwitchViewController(store: store)
         let switchNav = makeNavController(
@@ -73,6 +74,9 @@ final class RootTabBarController: UITabBarController, UIDocumentPickerDelegate {
         store.onPresentSummary = { [weak self] summary in
             self?.presentSummary(summary)
         }
+        store.onPresentUpdate = { [weak self] release, isAutomatic in
+            self?.presentUpdatePrompt(release, isAutomatic: isAutomatic)
+        }
         store.onRequestFolderPicker = { [weak self] in
             self?.presentFolderPicker()
         }
@@ -81,18 +85,33 @@ final class RootTabBarController: UITabBarController, UIDocumentPickerDelegate {
         }
     }
 
-    private var topPresenter: UIViewController {
+    /// Presents a modal view controller cleanly even if a confirmation alert or
+    /// previous sheet is mid-dismissal (preventing UIKit from silently dropping
+    /// fast error alerts or operation summaries).
+    private func presentSafely(_ viewControllerToPresent: UIViewController, remainingRetries: Int = 8) {
         var current: UIViewController = self
-        while let presented = current.presentedViewController, !presented.isBeingDismissed {
+        while let presented = current.presentedViewController {
+            if presented.isBeingDismissed {
+                if let coordinator = presented.transitionCoordinator {
+                    coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                        self?.presentSafely(viewControllerToPresent, remainingRetries: max(0, remainingRetries - 1))
+                    }
+                } else if remainingRetries > 0 {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                        self?.presentSafely(viewControllerToPresent, remainingRetries: remainingRetries - 1)
+                    }
+                }
+                return
+            }
             current = presented
         }
-        return current
+        current.present(viewControllerToPresent, animated: true)
     }
 
     private func presentAlert(title: String, message: String) {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: L10n.tr("common.ok"), style: .default))
-        topPresenter.present(alert, animated: true)
+        presentSafely(alert)
     }
 
     private func presentSummary(_ summary: OperationSummary) {
@@ -104,14 +123,83 @@ final class RootTabBarController: UITabBarController, UIDocumentPickerDelegate {
             sheet.prefersGrabberVisible = true
             sheet.preferredCornerRadius = 20
         }
-        topPresenter.present(nav, animated: true)
+        presentSafely(nav)
     }
 
     private func presentFolderPicker() {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
         picker.delegate = self
         picker.allowsMultipleSelection = false
-        topPresenter.present(picker, animated: true)
+        presentSafely(picker)
+    }
+
+    private func presentUpdatePrompt(_ release: UpdateRelease, isAutomatic: Bool) {
+        var messageParts: [String] = [
+            L10n.tr("update.prompt.versions", store.appMarketingVersion, release.displayTag)
+        ]
+        let notes = release.conciseNotes
+        if !notes.isEmpty {
+            messageParts.append(notes)
+        }
+        messageParts.append(L10n.tr("update.prompt.lcsign_hint", release.assetName))
+
+        let alert = UIAlertController(
+            title: L10n.tr("update.prompt.title", release.displayTag),
+            message: messageParts.joined(separator: "\n\n"),
+            preferredStyle: .alert
+        )
+
+        let installAction = UIAlertAction(title: L10n.tr("update.action.install_lcsign"), style: .default) { [weak self] _ in
+            self?.openInLCSign(release)
+        }
+        alert.addAction(installAction)
+        alert.addAction(UIAlertAction(title: L10n.tr("update.action.view_release"), style: .default) { [weak self] _ in
+            self?.openExternalURL(release.htmlURL)
+        })
+        if isAutomatic {
+            alert.addAction(UIAlertAction(title: L10n.tr("update.action.skip"), style: .default) { [weak self] _ in
+                self?.store.skipUpdate(release)
+            })
+        }
+        alert.addAction(UIAlertAction(title: L10n.tr("update.action.later"), style: .cancel))
+        alert.preferredAction = installAction
+        presentSafely(alert)
+    }
+
+    private func openInLCSign(_ release: UpdateRelease) {
+        guard let importURL = release.lcsignImportURL else {
+            openExternalURL(release.htmlURL)
+            return
+        }
+        openExternalURL(importURL) { [weak self] opened in
+            guard let self, !opened else { return }
+            let fallback = UIAlertController(
+                title: L10n.tr("update.lcsign_unavailable.title"),
+                message: L10n.tr("update.lcsign_unavailable.message"),
+                preferredStyle: .alert
+            )
+            fallback.addAction(UIAlertAction(title: L10n.tr("update.action.view_release"), style: .default) { [weak self] _ in
+                self?.openExternalURL(release.htmlURL)
+            })
+            fallback.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+            self.presentSafely(fallback)
+        }
+    }
+
+    private func openExternalURL(_ url: URL, completion: ((Bool) -> Void)? = nil) {
+        if let windowScene = view.window?.windowScene {
+            windowScene.open(url, options: nil) { success in
+                DispatchQueue.main.async {
+                    completion?(success)
+                }
+            }
+        } else {
+            UIApplication.shared.open(url, options: [:]) { success in
+                DispatchQueue.main.async {
+                    completion?(success)
+                }
+            }
+        }
     }
 
     // MARK: - UIDocumentPickerDelegate

@@ -29,6 +29,15 @@ final class OperationSummaryViewController: UIViewController, UITableViewDataSou
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    #if compiler(>=6.4)
+    /// Control-light sheet with a single Close button: opt out of the vertical bar
+    /// on iPhone Duo's outer display so the sheet keeps full readable width.
+    @available(iOS 27.1, *)
+    override var preferredVerticalBarBehavior: UIVerticalBarBehavior {
+        .disabled
+    }
+    #endif
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemGroupedBackground
@@ -47,6 +56,11 @@ final class OperationSummaryViewController: UIViewController, UITableViewDataSou
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        sizeHeaderToFit()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
         sizeHeaderToFit()
     }
 
@@ -103,60 +117,48 @@ final class OperationSummaryViewController: UIViewController, UITableViewDataSou
         tableView.translatesAutoresizingMaskIntoConstraints = false
         tableView.backgroundColor = .systemGroupedBackground
         tableView.cellLayoutMarginsFollowReadableWidth = true
+        tableView.contentInset.bottom = 92
+        tableView.verticalScrollIndicatorInsets.bottom = 84
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 52
         tableView.dataSource = self
         tableView.delegate = self
         tableView.register(KeyValueRowCell.self, forCellReuseIdentifier: KeyValueRowCell.reuseID)
         tableView.register(UITableViewCell.self, forCellReuseIdentifier: "PlainRowCell")
+        LiquidGlass.configureNavigationBar(for: self, scrollView: tableView)
         view.addSubview(tableView)
     }
 
     private func setupFooterBar() {
         let footer = UIView()
         footer.translatesAutoresizingMaskIntoConstraints = false
-        footer.backgroundColor = .systemGroupedBackground
+        footer.backgroundColor = .clear
+        footer.preservesSuperviewLayoutMargins = true
 
-        let separator = UIView()
-        separator.translatesAutoresizingMaskIntoConstraints = false
-        separator.backgroundColor = .separator
-        footer.addSubview(separator)
-
-        var config = UIButton.Configuration.filled()
-        config.cornerStyle = .large
-        config.baseBackgroundColor = .systemBlue
-        config.baseForegroundColor = .white
-        config.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
-        var title = AttributedString(L10n.tr("common.done"))
-        title.font = SimLinkFont.preferred(.headline, weight: .semibold)
-        config.attributedTitle = title
-        doneButton.configuration = config
+        doneButton.configuration = LiquidGlass.prominentButtonConfiguration(
+            title: L10n.tr("common.done")
+        )
         doneButton.translatesAutoresizingMaskIntoConstraints = false
         doneButton.accessibilityIdentifier = "summary-done-button"
         doneButton.addTarget(self, action: #selector(handleClose), for: .touchUpInside)
         footer.addSubview(doneButton)
+        LiquidGlass.attachBottomEdgeInteraction(to: footer, scrollView: tableView)
 
         view.addSubview(footer)
 
-        let pixel = 1.0 / UIScreen.main.scale
         NSLayoutConstraint.activate([
             tableView.topAnchor.constraint(equalTo: view.topAnchor),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            tableView.bottomAnchor.constraint(equalTo: footer.topAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             footer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             footer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             footer.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            separator.topAnchor.constraint(equalTo: footer.topAnchor),
-            separator.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
-            separator.trailingAnchor.constraint(equalTo: footer.trailingAnchor),
-            separator.heightAnchor.constraint(equalToConstant: pixel),
-
             doneButton.topAnchor.constraint(equalTo: footer.topAnchor, constant: 12),
-            doneButton.leadingAnchor.constraint(equalTo: footer.layoutMarginsGuide.leadingAnchor, constant: 4),
-            doneButton.trailingAnchor.constraint(equalTo: footer.layoutMarginsGuide.trailingAnchor, constant: -4),
+            doneButton.leadingAnchor.constraint(equalTo: footer.readableContentGuide.leadingAnchor, constant: 4),
+            doneButton.trailingAnchor.constraint(equalTo: footer.readableContentGuide.trailingAnchor, constant: -4),
             doneButton.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -12),
             doneButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
         ])
@@ -199,8 +201,8 @@ final class OperationSummaryViewController: UIViewController, UITableViewDataSou
         NSLayoutConstraint.activate([
             stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 18),
             stack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16),
-            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 24),
-            stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -24),
+            stack.leadingAnchor.constraint(equalTo: container.readableContentGuide.leadingAnchor, constant: 8),
+            stack.trailingAnchor.constraint(equalTo: container.readableContentGuide.trailingAnchor, constant: -8),
         ])
 
         tableView.tableHeaderView = container
@@ -281,11 +283,12 @@ final class OperationSummaryViewController: UIViewController, UITableViewDataSou
             cell.backgroundColor = .secondarySystemGroupedBackground
             var config = cell.defaultContentConfiguration()
             config.text = L10n.tr("summary.restart_notice")
-            config.textProperties.font = SimLinkFont.preferred(.subheadline, weight: .medium)
-            config.textProperties.color = .systemBlue
-            config.image = UIImage(systemName: "power")
-            config.imageProperties.tintColor = .systemBlue
+            config.textProperties.font = SimLinkFont.preferred(.subheadline, weight: .regular)
+            config.textProperties.color = .secondaryLabel
+            config.image = UIImage(systemName: "info.circle")
+            config.imageProperties.tintColor = .secondaryLabel
             cell.contentConfiguration = config
+            cell.accessibilityTraits = [.staticText]
             return cell
         }
     }

@@ -123,7 +123,7 @@ final class StatusOverviewCell: UITableViewCell {
 
     private let linkLabel = UILabel()
     private let statusPill = TagPillLabel()
-    private let separatorLine = UIView()
+    private let separatorLine = HairlineView(axis: .horizontal)
 
     private let currentCaptionLabel = UILabel()
     private let currentNameLabel = UILabel()
@@ -151,10 +151,6 @@ final class StatusOverviewCell: UITableViewCell {
         headerRow.axis = .horizontal
         headerRow.alignment = .center
         headerRow.spacing = 8
-
-        separatorLine.backgroundColor = .separator
-        separatorLine.translatesAutoresizingMaskIntoConstraints = false
-        separatorLine.heightAnchor.constraint(equalToConstant: 1.0 / UIScreen.main.scale).isActive = true
 
         currentCaptionLabel.font = SimLinkFont.preferred(.caption1, weight: .medium)
         currentCaptionLabel.textColor = .secondaryLabel
@@ -538,17 +534,11 @@ final class PrimaryActionCell: UITableViewCell {
     required init?(coder: NSCoder) { nil }
 
     func configure(title: String, isEnabled: Bool, isWorking: Bool) {
-        var config = UIButton.Configuration.filled()
-        config.cornerStyle = .large
-        config.baseBackgroundColor = .systemBlue
-        config.baseForegroundColor = .white
-        config.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 18)
-        config.showsActivityIndicator = isWorking
-        config.imagePadding = 8
-        var attributed = AttributedString(title)
-        attributed.font = SimLinkFont.preferred(.headline, weight: .semibold)
-        config.attributedTitle = attributed
-        button.configuration = config
+        button.configuration = LiquidGlass.prominentButtonConfiguration(
+            title: title,
+            isEnabled: isEnabled && !isWorking,
+            showsActivityIndicator: isWorking
+        )
         button.isEnabled = isEnabled && !isWorking
         button.accessibilityLabel = title
     }
@@ -636,20 +626,14 @@ final class AccessBannerCell: UITableViewCell {
         errorLabel.text = errorText
         errorLabel.isHidden = (errorText ?? "").isEmpty
 
-        var pickConfig = UIButton.Configuration.filled()
-        pickConfig.cornerStyle = .medium
-        pickConfig.baseBackgroundColor = .systemBlue
-        pickConfig.baseForegroundColor = .white
-        pickConfig.title = L10n.tr("switch.access.pick_folder")
-        pickConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-        pickButton.configuration = pickConfig
-
-        var retryConfig = UIButton.Configuration.tinted()
-        retryConfig.cornerStyle = .medium
-        retryConfig.title = L10n.tr("switch.access.recheck")
-        retryConfig.showsActivityIndicator = isRefreshing
-        retryConfig.contentInsets = NSDirectionalEdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14)
-        retryButton.configuration = retryConfig
+        pickButton.configuration = LiquidGlass.prominentButtonConfiguration(
+            title: L10n.tr("switch.access.pick_folder"),
+            font: SimLinkFont.preferred(.subheadline, weight: .semibold)
+        )
+        retryButton.configuration = LiquidGlass.secondaryButtonConfiguration(
+            title: L10n.tr("switch.access.recheck"),
+            showsActivityIndicator: isRefreshing
+        )
         retryButton.isEnabled = !isRefreshing
     }
 
@@ -667,8 +651,8 @@ final class BackupItemCell: UITableViewCell {
     private let metaLabel = UILabel()
     private let fileNameLabel = UILabel()
     private let targetPathLabel = UILabel()
-    private let dividerH = UIView()
-    private let dividerV = UIView()
+    private let dividerH = HairlineView(axis: .horizontal)
+    private let dividerV = HairlineView(axis: .vertical)
     private let restoreButton = UIButton(type: .system)
     private let deleteButton = UIButton(type: .system)
 
@@ -712,13 +696,6 @@ final class BackupItemCell: UITableViewCell {
         infoStack.setCustomSpacing(10, after: metaLabel)
         infoStack.translatesAutoresizingMaskIntoConstraints = false
 
-        let pixel = 1.0 / UIScreen.main.scale
-        dividerH.backgroundColor = .separator
-        dividerH.translatesAutoresizingMaskIntoConstraints = false
-
-        dividerV.backgroundColor = .separator
-        dividerV.translatesAutoresizingMaskIntoConstraints = false
-
         restoreButton.accessibilityIdentifier = "restore-backup-button"
         restoreButton.addTarget(self, action: #selector(handleRestore), for: .touchUpInside)
 
@@ -760,7 +737,6 @@ final class BackupItemCell: UITableViewCell {
             dividerH.topAnchor.constraint(equalTo: infoStack.bottomAnchor, constant: 14),
             dividerH.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             dividerH.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            dividerH.heightAnchor.constraint(equalToConstant: pixel),
 
             actionBar.topAnchor.constraint(equalTo: dividerH.bottomAnchor),
             actionBar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -771,7 +747,6 @@ final class BackupItemCell: UITableViewCell {
             dividerV.centerXAnchor.constraint(equalTo: actionBar.centerXAnchor),
             dividerV.topAnchor.constraint(equalTo: actionBar.topAnchor, constant: 10),
             dividerV.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor, constant: -10),
-            dividerV.widthAnchor.constraint(equalToConstant: pixel),
 
             restoreButton.leadingAnchor.constraint(equalTo: actionBar.leadingAnchor),
             restoreButton.trailingAnchor.constraint(equalTo: dividerV.leadingAnchor),
@@ -915,8 +890,8 @@ final class LogViewerCell: UITableViewCell {
     static let reuseID = "LogViewerCell"
 
     private let textView = UITextView()
-    private let dividerH = UIView()
-    private let dividerV = UIView()
+    private let dividerH = HairlineView(axis: .horizontal)
+    private let dividerV = HairlineView(axis: .vertical)
     let copyButton = UIButton(type: .system)
     let shareButton = UIButton(type: .system)
 
@@ -936,13 +911,6 @@ final class LogViewerCell: UITableViewCell {
         textView.textColor = .secondaryLabel
         textView.textContainerInset = UIEdgeInsets(top: 14, left: 12, bottom: 14, right: 12)
         textView.translatesAutoresizingMaskIntoConstraints = false
-
-        let pixel = 1.0 / UIScreen.main.scale
-        dividerH.backgroundColor = .separator
-        dividerH.translatesAutoresizingMaskIntoConstraints = false
-
-        dividerV.backgroundColor = .separator
-        dividerV.translatesAutoresizingMaskIntoConstraints = false
 
         copyButton.accessibilityIdentifier = "log-copy-button"
         copyButton.translatesAutoresizingMaskIntoConstraints = false
@@ -971,7 +939,6 @@ final class LogViewerCell: UITableViewCell {
             dividerH.topAnchor.constraint(equalTo: textView.bottomAnchor),
             dividerH.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
             dividerH.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            dividerH.heightAnchor.constraint(equalToConstant: pixel),
 
             actionBar.topAnchor.constraint(equalTo: dividerH.bottomAnchor),
             actionBar.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
@@ -982,7 +949,6 @@ final class LogViewerCell: UITableViewCell {
             dividerV.centerXAnchor.constraint(equalTo: actionBar.centerXAnchor),
             dividerV.topAnchor.constraint(equalTo: actionBar.topAnchor, constant: 10),
             dividerV.bottomAnchor.constraint(equalTo: actionBar.bottomAnchor, constant: -10),
-            dividerV.widthAnchor.constraint(equalToConstant: pixel),
 
             copyButton.leadingAnchor.constraint(equalTo: actionBar.leadingAnchor),
             copyButton.trailingAnchor.constraint(equalTo: dividerV.leadingAnchor),

@@ -196,6 +196,26 @@
 "diag.action.recheck" = "Re-check Access";
 "diag.action.rechecking" = "Checking…";
 "diag.action.pick_folder" = "Choose Relay Folder";
+
+/* Updates & LCSign */
+"update.action.check" = "Check for Updates";
+"update.action.checking" = "Checking for Updates…";
+"update.action.install_available" = "Update to %@ (Install via LCSign)";
+"update.action.install_lcsign" = "Install in LCSign";
+"update.action.view_release" = "View on GitHub";
+"update.action.skip" = "Skip This Version";
+"update.action.later" = "Later";
+"update.prompt.title" = "Update Available (%@)";
+"update.prompt.versions" = "Current v%@ → Latest %@";
+"update.prompt.lcsign_hint" = "Hands off %@ to LCSign via loadcontroller://.";
+"update.up_to_date.title" = "Up to Date";
+"update.up_to_date.message" = "SimLink v%@ is already the latest release.";
+"update.check_failed.title" = "Update Check Failed";
+"update.lcsign_unavailable.title" = "Cannot Open LCSign";
+"update.lcsign_unavailable.message" = "LCSign (loadcontroller://) could not be opened. You can download the IPA from the GitHub release page instead.";
+"update.error.invalid_response" = "Invalid server response";
+"update.error.http_status" = "GitHub API returned HTTP %d";
+"update.error.missing_asset" = "No installable IPA asset found in the latest release";
 "diag.footer.channels" = "The standard build embeds worse_query (preferred when signed with App Group) and falls back to hotd0g (requires a folder under On My iPhone as a FileProvider relay on iOS 18/27). TrollStore uses no-sandbox directly.";
 "diag.footer.privacy" = "Diagnostics are generated locally and never uploaded.";
 "diag.log.empty" = "(No log entries yet)";
@@ -220,7 +240,7 @@
 "summary.label.backup_saved" = "Saved Backup";
 "summary.label.backup_used" = "Restored Backup";
 "summary.label.displaced" = "Previous Link Saved As";
-"summary.restart_notice" = "Restart iPhone to apply changes";
+"summary.restart_notice" = "Restart your iPhone manually to apply changes";
 
 /* Alerts & Errors */
 "alert.switch_failed" = "Switch Failed";

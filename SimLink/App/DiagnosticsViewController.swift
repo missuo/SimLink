@@ -1,7 +1,110 @@
 import UIKit
 
-final class DiagnosticsViewController: UITableViewController {
-    private enum Section: Int, CaseIterable {
+final class DiagnosticsViewController: DuoAdaptiveSplitViewController {
+    private let store: SimLinkStore
+    private let primaryPane: DiagnosticsPaneTableViewController
+    private let secondaryLogPane: LogDetailViewController
+    private var observationID: UUID?
+
+    private lazy var copyBarItem: UIBarButtonItem = LiquidGlass.makeBarButtonItem(
+        title: L10n.tr("common.copy"),
+        systemImage: "doc.on.doc",
+        target: self,
+        action: #selector(handleCopy),
+        priority: .standard,
+        identifier: "diagnostics-copy-button"
+    )
+
+    private lazy var shareBarItem: UIBarButtonItem = LiquidGlass.makeBarButtonItem(
+        title: L10n.tr("common.share"),
+        systemImage: "square.and.arrow.up",
+        target: self,
+        action: #selector(handleShare),
+        priority: .high,
+        identifier: "diagnostics-share-button"
+    )
+
+    init(store: SimLinkStore) {
+        self.store = store
+        self.primaryPane = DiagnosticsPaneTableViewController(store: store, includesInlineLog: true)
+        self.secondaryLogPane = LogDetailViewController(store: store, embedded: true)
+        super.init(primary: primaryPane, secondary: secondaryLogPane)
+    }
+
+    deinit {
+        if let observationID { store.removeObserver(observationID) }
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationItem.title = L10n.tr("tab.diagnostics")
+        navigationItem.largeTitleDisplayMode = .always
+        navigationItem.rightBarButtonItems = [shareBarItem, copyBarItem]
+        LiquidGlass.configureVerticalBar(for: navigationItem, compression: .prefersTabBar)
+
+        primaryPane.onRequestFullLog = { [weak self] in
+            guard let self else { return }
+            let detail = LogDetailViewController(store: self.store, embedded: false)
+            self.navigationController?.pushViewController(detail, animated: true)
+        }
+        primaryPane.onRequestShareLog = { [weak self] sourceView in
+            self?.handleShareLog(sourceView: sourceView)
+        }
+
+        registerScrollViews(primary: primaryPane.tableView, secondary: secondaryLogPane.scrollView)
+
+        observationID = store.addObserver(self) { [weak self] _ in
+            self?.syncUI()
+        }
+        syncUI()
+    }
+
+    override func adaptiveLayoutDidChange(to layout: DuoSplitLayout) {
+        primaryPane.setIncludesInlineLog(!layout.isSplit)
+    }
+
+    private func syncUI() {
+        LiquidGlass.setSubtitle(store.activeModeValue, on: navigationItem)
+        primaryPane.syncUI()
+    }
+
+    @objc private func handleCopy() {
+        UIPasteboard.general.string = store.diagnosticsText
+        Haptics.success()
+        copyBarItem.image = UIImage(systemName: "checkmark")
+        copyBarItem.tintColor = .systemGreen
+        copyBarItem.title = L10n.tr("common.copied")
+        copyBarItem.accessibilityLabel = L10n.tr("common.copied")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
+            guard let self else { return }
+            self.copyBarItem.image = UIImage(systemName: "doc.on.doc")
+            self.copyBarItem.tintColor = nil
+            self.copyBarItem.title = L10n.tr("common.copy")
+            self.copyBarItem.accessibilityLabel = L10n.tr("common.copy")
+        }
+    }
+
+    @objc private func handleShare() {
+        let text = store.diagnosticsText
+        let item: Any = store.makeExportFileURL(prefix: "SimLink-Diagnostics", content: text) ?? text
+        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        activity.popoverPresentationController?.barButtonItem = shareBarItem
+        present(activity, animated: true)
+    }
+
+    private func handleShareLog(sourceView: UIView) {
+        let log = store.fullAccessLog
+        guard !log.isEmpty else { return }
+        let item: Any = store.makeExportFileURL(prefix: "SimLink-Log", content: log) ?? log
+        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        activity.popoverPresentationController?.sourceView = sourceView
+        activity.popoverPresentationController?.sourceRect = sourceView.bounds
+        present(activity, animated: true)
+    }
+}
+
+private final class DiagnosticsPaneTableViewController: UITableViewController {
+    private enum Section: Int {
         case status
         case channels
         case environment
@@ -32,58 +135,30 @@ final class DiagnosticsViewController: UITableViewController {
     }
 
     private let store: SimLinkStore
-    private var observationID: UUID?
-    private var copiedRecently = false
+    private var includesInlineLog: Bool
+    private var activeSections: [Section] = []
     private var logCopiedRecently = false
 
     private var statusRows: [RowData] = []
     private var channelRows: [RowData] = []
     private var environmentRows: [RowData] = []
 
-    private lazy var copyBarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "doc.on.doc"),
-            style: .plain,
-            target: self,
-            action: #selector(handleCopy)
-        )
-        item.accessibilityLabel = L10n.tr("common.copy")
-        item.accessibilityIdentifier = "diagnostics-copy-button"
-        return item
-    }()
+    var onRequestFullLog: (() -> Void)?
+    var onRequestShareLog: ((UIView) -> Void)?
 
-    private lazy var shareBarItem: UIBarButtonItem = {
-        let item = UIBarButtonItem(
-            image: UIImage(systemName: "square.and.arrow.up"),
-            style: .plain,
-            target: self,
-            action: #selector(handleShare)
-        )
-        item.accessibilityLabel = L10n.tr("common.share")
-        item.accessibilityIdentifier = "diagnostics-share-button"
-        return item
-    }()
-
-    init(store: SimLinkStore) {
+    init(store: SimLinkStore, includesInlineLog: Bool) {
         self.store = store
+        self.includesInlineLog = includesInlineLog
         super.init(style: .insetGrouped)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    deinit {
-        if let observationID { store.removeObserver(observationID) }
-    }
-
     override func viewDidLoad() {
         super.viewDidLoad()
-        navigationItem.title = L10n.tr("tab.diagnostics")
-        navigationItem.largeTitleDisplayMode = .always
-        navigationItem.rightBarButtonItems = [shareBarItem, copyBarItem]
-
         tableView.backgroundColor = .systemGroupedBackground
-        tableView.cellLayoutMarginsFollowReadableWidth = true
+        tableView.cellLayoutMarginsFollowReadableWidth = includesInlineLog
         tableView.contentInset.bottom = 20
         tableView.rowHeight = UITableView.automaticDimension
         tableView.estimatedRowHeight = 52
@@ -98,10 +173,35 @@ final class DiagnosticsViewController: UITableViewController {
         pullRefresh.addTarget(self, action: #selector(handlePullRefresh), for: .valueChanged)
         refreshControl = pullRefresh
 
-        observationID = store.addObserver(self) { [weak self] _ in
-            self?.syncUI()
-        }
+        rebuildSections()
+        rebuildRows()
+    }
+
+    func setIncludesInlineLog(_ includes: Bool) {
+        guard includesInlineLog != includes else { return }
+        includesInlineLog = includes
+        tableView.cellLayoutMarginsFollowReadableWidth = includes
         syncUI()
+    }
+
+    func syncUI() {
+        rebuildSections()
+        rebuildRows()
+        if !store.isRefreshing, refreshControl?.isRefreshing == true {
+            refreshControl?.endRefreshing()
+        }
+        guard isViewLoaded else { return }
+        UIView.performWithoutAnimation {
+            tableView.reloadData()
+        }
+    }
+
+    private func rebuildSections() {
+        if includesInlineLog {
+            activeSections = [.status, .channels, .environment, .actions, .log]
+        } else {
+            activeSections = [.status, .channels, .environment, .actions]
+        }
     }
 
     private func rebuildRows() {
@@ -229,16 +329,6 @@ final class DiagnosticsViewController: UITableViewController {
         ]
     }
 
-    private func syncUI() {
-        rebuildRows()
-        if !store.isRefreshing, refreshControl?.isRefreshing == true {
-            refreshControl?.endRefreshing()
-        }
-        UIView.performWithoutAnimation {
-            tableView.reloadData()
-        }
-    }
-
     @objc private func handlePullRefresh() {
         store.refresh()
         if store.isDemoMode {
@@ -246,30 +336,6 @@ final class DiagnosticsViewController: UITableViewController {
                 self?.refreshControl?.endRefreshing()
             }
         }
-    }
-
-    @objc private func handleCopy() {
-        UIPasteboard.general.string = store.diagnosticsText
-        Haptics.success()
-        copiedRecently = true
-        copyBarItem.image = UIImage(systemName: "checkmark")
-        copyBarItem.tintColor = .systemGreen
-        copyBarItem.accessibilityLabel = L10n.tr("common.copied")
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) { [weak self] in
-            guard let self else { return }
-            self.copiedRecently = false
-            self.copyBarItem.image = UIImage(systemName: "doc.on.doc")
-            self.copyBarItem.tintColor = nil
-            self.copyBarItem.accessibilityLabel = L10n.tr("common.copy")
-        }
-    }
-
-    @objc private func handleShare() {
-        let text = store.diagnosticsText
-        let item: Any = store.makeExportFileURL(prefix: "SimLink-Diagnostics", content: text) ?? text
-        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-        activity.popoverPresentationController?.barButtonItem = shareBarItem
-        present(activity, animated: true)
     }
 
     private func handleCopyLog() {
@@ -286,19 +352,10 @@ final class DiagnosticsViewController: UITableViewController {
         }
     }
 
-    private func handleShareLog(sourceView: UIView) {
-        let log = store.fullAccessLog
-        guard !log.isEmpty else { return }
-        let item: Any = store.makeExportFileURL(prefix: "SimLink-Log", content: log) ?? log
-        let activity = UIActivityViewController(activityItems: [item], applicationActivities: nil)
-        activity.popoverPresentationController?.sourceView = sourceView
-        activity.popoverPresentationController?.sourceRect = sourceView.bounds
-        present(activity, animated: true)
-    }
-
     private func reloadLogSection() {
+        guard let logSection = activeSections.firstIndex(of: .log) else { return }
         UIView.performWithoutAnimation {
-            tableView.reloadRows(at: [IndexPath(row: 0, section: Section.log.rawValue)], with: .none)
+            tableView.reloadRows(at: [IndexPath(row: 0, section: logSection)], with: .none)
         }
     }
 
@@ -324,23 +381,21 @@ final class DiagnosticsViewController: UITableViewController {
     // MARK: - UITableViewDataSource
 
     override func numberOfSections(in tableView: UITableView) -> Int {
-        Section.allCases.count
+        activeSections.count
     }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        guard let sec = Section(rawValue: section) else { return 0 }
-        switch sec {
+        switch activeSections[section] {
         case .status: return statusRows.count
         case .channels: return channelRows.count
         case .environment: return environmentRows.count
-        case .actions: return 2
+        case .actions: return 3
         case .log: return 2
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
-        guard let sec = Section(rawValue: section) else { return nil }
-        switch sec {
+        switch activeSections[section] {
         case .status: return L10n.tr("diag.section.status")
         case .channels: return L10n.tr("diag.section.channels")
         case .environment: return L10n.tr("diag.section.environment")
@@ -350,17 +405,16 @@ final class DiagnosticsViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
-        guard let sec = Section(rawValue: section) else { return nil }
-        switch sec {
+        switch activeSections[section] {
         case .channels: return L10n.tr("diag.footer.channels")
+        case .actions where !includesInlineLog: return L10n.tr("diag.footer.privacy")
         case .log: return L10n.tr("diag.footer.privacy")
         default: return nil
         }
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        guard let sec = Section(rawValue: indexPath.section) else { return UITableViewCell() }
-        switch sec {
+        switch activeSections[indexPath.section] {
         case .status:
             let row = statusRows[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: KeyValueRowCell.reuseID, for: indexPath) as! KeyValueRowCell
@@ -390,12 +444,30 @@ final class DiagnosticsViewController: UITableViewController {
                 config.textProperties.color = store.isRefreshing ? .secondaryLabel : .systemBlue
                 config.imageProperties.tintColor = store.isRefreshing ? .secondaryLabel : .systemBlue
                 cell.accessibilityIdentifier = "diagnostics-recheck-row"
-            } else {
+            } else if indexPath.row == 1 {
                 config.text = L10n.tr("diag.action.pick_folder")
                 config.image = UIImage(systemName: "folder")
                 config.textProperties.color = .systemBlue
                 config.imageProperties.tintColor = .systemBlue
                 cell.accessibilityIdentifier = "diagnostics-folder-row"
+            } else {
+                if store.isCheckingForUpdates {
+                    config.text = L10n.tr("update.action.checking")
+                    config.image = UIImage(systemName: "arrow.down.circle")
+                    config.textProperties.color = .secondaryLabel
+                    config.imageProperties.tintColor = .secondaryLabel
+                } else if let update = store.availableUpdate {
+                    config.text = L10n.tr("update.action.install_available", update.displayTag)
+                    config.image = UIImage(systemName: "arrow.down.circle.fill")
+                    config.textProperties.color = .systemBlue
+                    config.imageProperties.tintColor = .systemBlue
+                } else {
+                    config.text = L10n.tr("update.action.check")
+                    config.image = UIImage(systemName: "arrow.down.circle")
+                    config.textProperties.color = .systemBlue
+                    config.imageProperties.tintColor = .systemBlue
+                }
+                cell.accessibilityIdentifier = "diagnostics-update-row"
             }
             config.textProperties.font = SimLinkFont.preferred(.body, weight: .regular)
             cell.contentConfiguration = config
@@ -411,7 +483,7 @@ final class DiagnosticsViewController: UITableViewController {
                     self?.handleCopyLog()
                 }
                 cell.onShare = { [weak self] sourceView in
-                    self?.handleShareLog(sourceView: sourceView)
+                    self?.onRequestShareLog?(sourceView)
                 }
                 return cell
             } else {
@@ -438,19 +510,20 @@ final class DiagnosticsViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
-        guard let sec = Section(rawValue: indexPath.section) else { return }
-        switch sec {
+        switch activeSections[indexPath.section] {
         case .actions:
             if indexPath.row == 0 {
                 Haptics.light()
                 store.refresh()
-            } else {
+            } else if indexPath.row == 1 {
                 store.requestFolderPicker()
+            } else {
+                Haptics.light()
+                store.checkForUpdates(manual: true)
             }
         case .log:
             if indexPath.row == 1 {
-                let detail = LogDetailViewController(store: store)
-                navigationController?.pushViewController(detail, animated: true)
+                onRequestFullLog?()
             }
         default:
             break

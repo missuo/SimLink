@@ -28,9 +28,11 @@ A simple native iOS tool to switch a SIM slot's carrier bundle symlink (`Carrier
 
 ## Highlights
 
-- **Pure Swift + UIKit (0% SwiftUI)** with native iOS inset-grouped layout and ProMotion 120Hz support.
-- **Clean 3-tab interface:** Switch, Backups, and Diagnostics each have their own screen.
+- **Pure Swift + UIKit (0% SwiftUI)** with native iOS 26/27 Liquid Glass styling, inset-grouped layout, and ProMotion 120Hz support.
+- **iPhone Duo ready:** Adapts cleanly to vertical side bars, asymmetric safe areas, Split View, and fold-aware two-pane layouts (Book & Tabletop poses).
+- **Clean 3-tab interface:** Switch, Backups, and Diagnostics each have their own screen, with full searchable access logs.
 - **Clear runtime status:** Shows the actual active access mode (`worse_query`, `hotd0g`, `Direct / TrollStore`, or `Unavailable`).
+- **Auto-update + LCSign handoff:** Automatically checks GitHub Releases and hands off `SimLink-unsigned.ipa` (with SHA-256 verification) to LCSign via `loadcontroller://import`.
 - **Safe by default:** Automatically backs up the current symlink before switching, verifies the new link, rolls back on errors, and keeps one automatic backup per slot (manual backups are never touched).
 - **Multilingual:** Follows system language with English, Simplified Chinese, and Traditional Chinese.
 - **Drop-in upgrade:** Keeps `com.aaron.carrierswitch` Bundle ID and existing backup naming for smooth upgrades from CarrierSwitch.

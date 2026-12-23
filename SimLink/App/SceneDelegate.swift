@@ -22,5 +22,6 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         store.refresh()
+        store.checkForUpdatesIfNeeded()
     }
 }

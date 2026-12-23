@@ -232,9 +232,12 @@ final class SimLinkStore {
     private(set) var acceptsDataLine = false
     private(set) var acceptsRestart = false
     private(set) var lockAfterSwitch = true
+    private(set) var availableUpdate: UpdateRelease?
+    private(set) var isCheckingForUpdates = false
 
     var onPresentAlert: ((AlertNotice) -> Void)?
     var onPresentSummary: ((OperationSummary) -> Void)?
+    var onPresentUpdate: ((UpdateRelease, Bool) -> Void)?
     var onRequestFolderPicker: (() -> Void)?
     var onRequestTabSwitch: ((SimLinkTab) -> Void)?
 
@@ -243,6 +246,7 @@ final class SimLinkStore {
     private let defaults = UserDefaults.standard
     private let directory = CSCarrierBundleLinksPath
     private let telephonyInfo = CTTelephonyNetworkInfo()
+    private let updateChecker = UpdateChecker()
     private var observers: [UUID: Observer] = [:]
     private var didStart = false
     private var didRunDiagnosticSwitch = false
@@ -629,10 +633,18 @@ final class SimLinkStore {
                     self?.performSwitch()
                 }
             }
+            if args.contains("--demo-update-available") {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.installDemoUpdate(presentPrompt: true)
+                }
+            }
             return
         }
         #endif
         refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { [weak self] in
+            self?.checkForUpdatesIfNeeded()
+        }
     }
 
     func refresh() {
@@ -986,6 +998,81 @@ final class SimLinkStore {
                 message: L10n.tr("alert.invalid_folder.message")
             )
         }
+    }
+
+    // MARK: - Updates & LCSign Handoff
+
+    var appMarketingVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+    }
+
+    func checkForUpdatesIfNeeded() {
+        guard !isDemoMode, !isCheckingForUpdates else { return }
+        guard updateChecker.shouldRunAutomaticCheck() else { return }
+        checkForUpdates(manual: false)
+    }
+
+    func checkForUpdates(manual: Bool) {
+        if isCheckingForUpdates { return }
+
+        #if DEBUG
+        if isDemoMode {
+            if let existing = availableUpdate {
+                onPresentUpdate?(existing, false)
+            } else if manual {
+                emitAlert(
+                    title: L10n.tr("update.up_to_date.title"),
+                    message: L10n.tr("update.up_to_date.message", appMarketingVersion)
+                )
+            }
+            return
+        }
+        #endif
+
+        if manual, let existing = availableUpdate {
+            onPresentUpdate?(existing, false)
+            return
+        }
+
+        isCheckingForUpdates = true
+        notifyObservers()
+
+        let currentVersion = appMarketingVersion
+        updateChecker.checkForUpdates(currentVersion: currentVersion) { [weak self] outcome in
+            guard let self else { return }
+            self.isCheckingForUpdates = false
+            switch outcome {
+            case .updateAvailable(let release):
+                self.availableUpdate = release
+                self.notifyObservers()
+                if manual || !self.updateChecker.isSkipped(release) {
+                    self.onPresentUpdate?(release, !manual)
+                }
+            case .upToDate(let latest):
+                self.availableUpdate = nil
+                self.notifyObservers()
+                if manual {
+                    Haptics.light()
+                    self.emitAlert(
+                        title: L10n.tr("update.up_to_date.title"),
+                        message: L10n.tr("update.up_to_date.message", latest)
+                    )
+                }
+            case .failed(let reason):
+                self.notifyObservers()
+                if manual {
+                    Haptics.warning()
+                    self.emitAlert(
+                        title: L10n.tr("update.check_failed.title"),
+                        message: reason
+                    )
+                }
+            }
+        }
+    }
+
+    func skipUpdate(_ release: UpdateRelease) {
+        updateChecker.markSkipped(release)
     }
 
     // MARK: - Diagnostics
@@ -1366,6 +1453,24 @@ final class SimLinkStore {
         status.backups = status.backups.filter { !names.contains($0.name) }
         self.status = status
         adopt(statusBySlot)
+    }
+
+    private func installDemoUpdate(presentPrompt: Bool) {
+        let demoRelease = UpdateRelease(
+            tagName: "v2.1.0",
+            version: "2.1.0",
+            title: "SimLink v2.1.0",
+            releaseNotes: "• iPhone Duo adaptive dual-pane layout & vertical bars\n• Liquid Glass polish\n• Auto-update handoff to LCSign",
+            htmlURL: URL(string: "https://github.com/missuo/SimLink/releases/tag/v2.1.0")!,
+            assetName: "SimLink-unsigned.ipa",
+            downloadURL: URL(string: "https://github.com/missuo/SimLink/releases/download/v2.1.0/SimLink-unsigned.ipa")!,
+            sha256: "02a08ef20bb27b85c7ced0a2d8b647f16e3b6898fd4b4fe5061955c080670151"
+        )
+        availableUpdate = demoRelease
+        notifyObservers()
+        if presentPrompt {
+            onPresentUpdate?(demoRelease, true)
+        }
     }
 
     private func simulateRestore(name: String, target: String) {

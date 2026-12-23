@@ -28,9 +28,11 @@
 
 ## 特点
 
-- **纯 Swift + UIKit（0% SwiftUI）**：原生 iOS 分组列表风格，支持 ProMotion 120Hz 高刷。
-- **三栏分页，清晰不拥挤**：切换、备份、诊断各自独立成页。
+- **纯 Swift + UIKit（0% SwiftUI）**：原生 iOS 26/27 Liquid Glass 液态玻璃质感与分组列表风格，支持 ProMotion 120Hz 高刷。
+- **完整适配 iPhone Duo**：原生支持竖向侧边栏、非对称安全区、Split View 分屏，以及展开横屏 / 书本半折 / 桌面姿态的折痕避让双栏布局。
+- **三栏分页，清晰不拥挤**：切换、备份、诊断各自独立成页，支持完整日志查看、搜索、复制与分享。
 - **直白显示运行模式**：直接告诉你当前实际生效的是 `worse_query`、`hotd0g`、`无沙盒直写（TrollStore）`，还是当前均无法运行。
+- **自动检测更新 + 跳转 LCSign 安装**：启动自动检查 GitHub Releases 新版本，一键通过 `loadcontroller://import` 携带 SHA-256 校验值跳转 LCSign 导入安装（也可在诊断页手动检查）。
 - **安全可回退**：切换前自动备份原符号链接，写入后回读校验，失败自动回滚；每张卡自动保留最新一份自动备份（不删手工备份）。
 - **多语言支持**：自动跟随系统语言，支持 English、简体中文、繁體中文。
 - **无缝覆盖升级**：沿用 `com.aaron.carrierswitch` Bundle ID 与原有备份命名，可直接覆盖旧版 CarrierSwitch 并识别旧备份。
