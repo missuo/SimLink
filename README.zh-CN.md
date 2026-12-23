@@ -11,9 +11,20 @@
 
 ## 界面预览
 
-| 切换 | 深色模式 | 备份 | 诊断 |
-| --- | --- | --- | --- |
-| ![切换](Docs/switch.png) | ![深色模式](Docs/switch-dark.png) | ![备份](Docs/backups.png) | ![诊断](Docs/diagnostics.png) |
+<table>
+  <tr>
+    <th width="25%">切换</th>
+    <th width="25%">深色模式</th>
+    <th width="25%">备份</th>
+    <th width="25%">诊断</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="Docs/switch.png" width="220" alt="切换" /></td>
+    <td align="center"><img src="Docs/switch-dark.png" width="220" alt="深色模式" /></td>
+    <td align="center"><img src="Docs/backups.png" width="220" alt="备份" /></td>
+    <td align="center"><img src="Docs/diagnostics.png" width="220" alt="诊断" /></td>
+  </tr>
+</table>
 
 ## 特点
 

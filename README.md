@@ -11,9 +11,20 @@ A simple native iOS tool to switch a SIM slot's carrier bundle symlink (`Carrier
 
 ## Screenshots
 
-| Switch | Dark Mode | Backups | Diagnostics |
-| --- | --- | --- | --- |
-| ![Switch](Docs/switch-en.png) | ![Dark Mode](Docs/switch-dark-en.png) | ![Backups](Docs/backups-en.png) | ![Diagnostics](Docs/diagnostics-en.png) |
+<table>
+  <tr>
+    <th width="25%">Switch</th>
+    <th width="25%">Dark Mode</th>
+    <th width="25%">Backups</th>
+    <th width="25%">Diagnostics</th>
+  </tr>
+  <tr>
+    <td align="center"><img src="Docs/switch-en.png" width="220" alt="Switch" /></td>
+    <td align="center"><img src="Docs/switch-dark-en.png" width="220" alt="Dark Mode" /></td>
+    <td align="center"><img src="Docs/backups-en.png" width="220" alt="Backups" /></td>
+    <td align="center"><img src="Docs/diagnostics-en.png" width="220" alt="Diagnostics" /></td>
+  </tr>
+</table>
 
 ## Highlights
 
