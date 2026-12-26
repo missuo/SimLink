@@ -17,7 +17,7 @@ permissions:
 jobs:
   release:
     name: Build & Publish Unsigned IPAs
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
 
@@ -32,6 +32,21 @@ jobs:
           VERSION="${TAG#v}"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Select Xcode 27.1+
+        run: |
+          for candidate in \
+            /Applications/Xcode_27.3.app \
+            /Applications/Xcode_27.2.app \
+            /Applications/Xcode_27.1.app \
+            /Applications/Xcode.app; do
+            if [[ -d "$candidate" ]]; then
+              sudo xcode-select -s "$candidate/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Run host engine tests
         run: bash Scripts/test_host.sh
