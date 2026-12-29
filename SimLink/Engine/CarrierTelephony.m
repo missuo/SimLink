@@ -10,6 +10,9 @@
 @interface CSCTClient : NSObject
 - (id)getCurrentDataSubscriptionContextSync:(NSError **)error;
 - (id)getSubscriptionInfoWithError:(NSError **)error;
+- (id)copyMobileSubscriberCountryCode:(id)context error:(NSError **)error NS_RETURNS_RETAINED;
+- (id)copyMobileSubscriberNetworkCode:(id)context error:(NSError **)error NS_RETURNS_RETAINED;
+- (id)copyGid1:(id)context error:(NSError **)error NS_RETURNS_RETAINED;
 @end
 
 static NSInteger CSIntegerValue(id value)
@@ -230,4 +233,67 @@ NSDictionary<NSString *, id> *CSDetectActiveDataSlot(void)
     }
 
     return CSDetectionResult(0, @"unknown", failures.count ? [failures componentsJoinedByString:@"; "] : @"no data subscription context");
+}
+
+static NSString *_Nullable CSHomePLMN(id mccValue, id mncValue)
+{
+    NSString *mcc = [mccValue isKindOfClass:NSNumber.class] ? [mccValue stringValue] : mccValue;
+    NSString *mnc = [mncValue isKindOfClass:NSNumber.class] ? [mncValue stringValue] : mncValue;
+    if (![mcc isKindOfClass:NSString.class] || ![mnc isKindOfClass:NSString.class]) return nil;
+    if (mnc.length == 1) mnc = [@"0" stringByAppendingString:mnc];
+    // 65535 is the placeholder CTCarrier returns since iOS 16.4.
+    if (mcc.length != 3 || mnc.length < 2 || mnc.length > 3) return nil;
+    NSString *plmn = [mcc stringByAppendingString:mnc];
+    NSCharacterSet *nonDigits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789"].invertedSet;
+    return [plmn rangeOfCharacterFromSet:nonDigits].location == NSNotFound ? plmn : nil;
+}
+
+static NSString *_Nullable CSHexGID(id value)
+{
+    if ([value isKindOfClass:NSString.class]) return value;
+    if (![value isKindOfClass:NSData.class]) return nil;
+    NSMutableString *hex = [NSMutableString string];
+    const unsigned char *bytes = [value bytes];
+    for (NSUInteger i = 0; i < [(NSData *)value length]; i++) [hex appendFormat:@"%02X", bytes[i]];
+    return hex;
+}
+
+NSDictionary<NSString *, NSString *> *CSReadSIMIdentity(NSInteger slot)
+{
+    @try {
+        CSCTClient *client = [[NSClassFromString(@"CoreTelephonyClient") alloc] init];
+        id subscriptions = [[client getSubscriptionInfoWithError:NULL] valueForKey:@"subscriptions"];
+        if ([subscriptions isKindOfClass:NSArray.class] || [subscriptions isKindOfClass:NSSet.class]) {
+            for (id context in subscriptions) {
+                if (CSContextSlot(context) != slot) continue;
+                NSString *plmn = CSHomePLMN([client copyMobileSubscriberCountryCode:context error:NULL],
+                                            [client copyMobileSubscriberNetworkCode:context error:NULL]);
+                if (!plmn) continue;
+                NSString *gid1 = nil;
+                @try {
+                    gid1 = CSHexGID([client copyGid1:context error:NULL]);
+                } @catch (__unused NSException *exception) {
+                    // Older iOS versions may lack copyGid1.
+                }
+                return gid1.length ? @{@"plmn": plmn, @"gid1": gid1} : @{@"plmn": plmn};
+            }
+        }
+    } @catch (__unused NSException *exception) {
+        // Fall through to the public API.
+    }
+
+    // CTCarrier still has real values before iOS 16.4.
+    @try {
+        id info = [[NSClassFromString(@"CTTelephonyNetworkInfo") alloc] init];
+        NSDictionary *providers = [info valueForKey:@"serviceSubscriberCellularProviders"];
+        for (NSString *service in providers) {
+            if (CSInstanceSlotFromServiceIdentifier(service) != slot) continue;
+            NSString *plmn = CSHomePLMN([providers[service] valueForKey:@"mobileCountryCode"],
+                                        [providers[service] valueForKey:@"mobileNetworkCode"]);
+            if (plmn) return @{@"plmn": plmn};
+        }
+    } @catch (__unused NSException *exception) {
+        return nil;
+    }
+    return nil;
 }

@@ -26,7 +26,12 @@ NSString * const CSCTMBundlePath = @"/System/Library/Carrier Bundles/iPhone/4550
 NSString * const CSCTMNamedBundlePath = @"/System/Library/Carrier Bundles/iPhone/CTM_mo.bundle";
 NSString * const CSNonPublicBundlePath = @"/System/Library/Carrier Bundles/iPhone/NonPublicNetwork.bundle";
 
+NSString * const CSSystemCarrierBundlesPath = @"/System/Library/Carrier Bundles/iPhone";
+
 @implementation CSBackupItem
+@end
+
+@implementation CSDefaultCandidate
 @end
 
 @implementation CSWorkspaceStatus
@@ -124,6 +129,12 @@ static BOOL CSIsAutomaticBackupName(NSString *name, NSString *linkName)
     NSString *switchPrefix = [linkName stringByAppendingString:@".carrierswitch-"];
     NSString *restorePrefix = [linkName stringByAppendingString:@".carrierswitch.replaced-"];
     return ([name hasPrefix:switchPrefix] && [name hasSuffix:@".bak"]) || [name hasPrefix:restorePrefix];
+}
+
+/// Not matched by CSIsAutomaticBackupName, so older app versions keep it too.
+NSString *CSOriginalBackupPrefix(NSString *linkName)
+{
+    return [linkName stringByAppendingString:@".carrierswitch.original-"];
 }
 
 static NSDictionary<NSString *, NSNumber *> *_Nullable CSIdentity(NSString *path)
@@ -291,6 +302,7 @@ CSWorkspaceStatus *CSInspectWorkspace(NSString *directoryPath, NSString *linkNam
         item.name = name;
         item.target = target;
         item.automatic = CSIsAutomaticBackupName(name, linkName);
+        item.original = [name hasPrefix:CSOriginalBackupPrefix(linkName)];
         item.savedAt = candidateStat.st_ctime;
         [backups addObject:item];
     }
@@ -337,7 +349,8 @@ static BOOL CSSetDirectoryMode(NSString *directory, unsigned int mode, NSString 
     return ok;
 }
 
-/// Keeps one automatic backup per slot. Call only after the new live link was
+/// Keeps one automatic backup per slot, plus the original one. The original is
+/// removed only when keepName is itself a newer original. Call only after the new live link was
 /// read back successfully and while the directory is still writable. A failure
 /// leaves an extra backup behind, so it is a warning and not an error.
 static void CSPruneAutomaticBackups(NSString *directory,
@@ -352,8 +365,12 @@ static void CSPruneAutomaticBackups(NSString *directory,
         [warnings addObject:CSLocalized(@"engine.warn.prune_verify_failed", @"无法确认最新备份，旧的自动备份未清理")];
         return;
     }
+    NSString *originalPrefix = CSOriginalBackupPrefix(linkName);
+    BOOL replacesOriginal = [keepName hasPrefix:originalPrefix];
     for (NSString *name in names) {
-        if ([name isEqualToString:keepName] || !CSIsAutomaticBackupName(name, linkName)) continue;
+        if ([name isEqualToString:keepName]) continue;
+        if (!CSIsAutomaticBackupName(name, linkName) &&
+            !(replacesOriginal && [name hasPrefix:originalPrefix])) continue;
         NSString *path = [directory stringByAppendingPathComponent:name];
         struct stat st;
         if (!CSLstat(path, &st) || !S_ISLNK(st.st_mode)) continue;
@@ -364,10 +381,11 @@ static void CSPruneAutomaticBackups(NSString *directory,
     }
 }
 
-static NSString *CSUniqueReplacementName(NSString *directory, NSString *linkName)
+static NSString *CSUniqueReplacementName(NSString *directory, NSString *linkName, BOOL original)
 {
-    NSString *base = [NSString stringWithFormat:@"%@.carrierswitch.replaced-%lld",
-                      linkName, (long long)time(NULL)];
+    NSString *prefix = original ? CSOriginalBackupPrefix(linkName)
+                                : [linkName stringByAppendingString:@".carrierswitch.replaced-"];
+    NSString *base = [prefix stringByAppendingFormat:@"%lld", (long long)time(NULL)];
     for (NSUInteger i = 1; i < 1000; i++) {
         NSString *name = i == 1 ? base : [base stringByAppendingFormat:@"-%lu", (unsigned long)i];
         struct stat st;
@@ -375,7 +393,7 @@ static NSString *CSUniqueReplacementName(NSString *directory, NSString *linkName
             if (errno == ENOENT) return name;
         }
     }
-    return [NSString stringWithFormat:@"%@.carrierswitch.replaced-%@", linkName, NSUUID.UUID.UUIDString];
+    return [prefix stringByAppendingString:NSUUID.UUID.UUIDString];
 }
 
 static BOOL CSCreateSymlink(NSString *target, NSString *path)
@@ -747,6 +765,15 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
                                    NSString *backupName,
                                    unsigned int restoreDirectoryMode)
 {
+    return CSRestoreBackupKeepingOriginal(directoryPath, linkName, backupName, restoreDirectoryMode, NO);
+}
+
+CSOperationResult *CSRestoreBackupKeepingOriginal(NSString *directoryPath,
+                                                  NSString *linkName,
+                                                  NSString *backupName,
+                                                  unsigned int restoreDirectoryMode,
+                                                  BOOL currentIsOriginal)
+{
     NSString *directory = WQCanonicalVarPath(directoryPath ?: @"");
     NSMutableArray<NSString *> *warnings = [NSMutableArray array];
     if (!CSValidLinkName(linkName)) {
@@ -824,7 +851,7 @@ CSOperationResult *CSRestoreBackup(NSString *directoryPath,
             return CSMakeResult(NO, [NSString stringWithFormat:CSLocalized(@"engine.error.check_current_failed", @"无法检查当前链接：%@"), CSErrorText(errno)], before);
         }
         currentIdentity = wq_identity_for_stat(&currentStat);
-        savedName = CSUniqueReplacementName(directory, linkName);
+        savedName = CSUniqueReplacementName(directory, linkName, currentIsOriginal);
         NSString *error = nil;
         if (!wq_rename_expecting(linkPath, savedName, currentIdentity, &error)) {
             if (wasUnlocked) CSSetDirectoryMode(directory, originalMode, NULL);
@@ -960,6 +987,107 @@ CSOperationResult *CSDeleteBackups(NSString *directoryPath,
     result.directoryModeAfter = after.directoryMode;
     result.lockedAfter = (after.directoryMode & 0222) == 0;
     result.warnings = warnings.copy;
+    return result;
+}
+
+NSArray<NSString *> *CSListCarrierBundles(NSString *bundlesDirectory)
+{
+    NSMutableArray<NSString *> *named = [NSMutableArray array];
+    NSMutableArray<NSString *> *numeric = [NSMutableArray array];
+    NSArray<NSString *> *names = wq_list(bundlesDirectory, NULL);
+    if (!names) return nil;
+    for (NSString *name in [names sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) {
+        if ([name hasSuffix:@".bundle"]) [named addObject:name];
+        else if (name.length >= 5 && isdigit([name characterAtIndex:0])) [numeric addObject:name];
+    }
+    return [named arrayByAddingObjectsFromArray:numeric];
+}
+
+NSDictionary<NSString *, NSString *> *CSCarrierBundleIndex(NSString *bundlesDirectory)
+{
+    NSArray<NSString *> *names = CSListCarrierBundles(bundlesDirectory);
+    if (!names) return nil;
+    NSMutableDictionary<NSString *, NSString *> *index = [NSMutableDictionary dictionary];
+    for (NSString *name in names) {
+        if (![name hasSuffix:@".bundle"]) index[name] = [bundlesDirectory stringByAppendingPathComponent:name];
+    }
+    if (index.count) return index;
+
+    // Without numeric entries, each bundle's carrier.plist names its SIMs.
+    for (NSString *name in names) {
+        @autoreleasepool {
+            NSString *path = [bundlesDirectory stringByAppendingPathComponent:name];
+            NSData *data = wq_read([path stringByAppendingPathComponent:@"carrier.plist"], 4 * 1024 * 1024, NULL);
+            id plist = data ? [NSPropertyListSerialization propertyListWithData:data options:0 format:NULL error:NULL] : nil;
+            id sims = [plist isKindOfClass:NSDictionary.class] ? plist[@"SupportedSIMs"] : nil;
+            if (![sims isKindOfClass:NSArray.class]) continue;
+            for (id sim in sims) {
+                if ([sim isKindOfClass:NSString.class] && !index[sim]) index[sim] = path;
+            }
+        }
+    }
+    return index;
+}
+
+static CSDefaultCandidate *CSMakeCandidate(NSString *path)
+{
+    CSDefaultCandidate *candidate = [CSDefaultCandidate new];
+    candidate.path = path;
+    candidate.bundleName = CSReadLink(path).lastPathComponent;
+    return candidate;
+}
+
+/// Bundle entries pad GID1 with F, and so do the SIMs themselves.
+static NSString *CSTrimmedGID(NSString *gid)
+{
+    NSString *value = gid.uppercaseString;
+    while ([value hasSuffix:@"F"]) value = [value substringToIndex:value.length - 1];
+    return value;
+}
+
+NSArray<CSDefaultCandidate *> *CSDefaultCandidates(NSString *bundlesDirectory,
+                                                   NSString *plmn,
+                                                   NSString *gid1,
+                                                   BOOL *verified)
+{
+    if (verified) *verified = NO;
+    NSCharacterSet *nonDigits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789"].invertedSet;
+    if ((plmn.length != 5 && plmn.length != 6) ||
+        [plmn rangeOfCharacterFromSet:nonDigits].location != NSNotFound) return @[];
+
+    NSDictionary<NSString *, NSString *> *index = CSCarrierBundleIndex(bundlesDirectory);
+    if (!index) {
+        // The sandbox can hide /System. Offer the standard path unverified.
+        CSDefaultCandidate *candidate = CSMakeCandidate([bundlesDirectory stringByAppendingPathComponent:plmn]);
+        struct stat st;
+        if (verified) *verified = CSLstat(candidate.path, &st);
+        return @[candidate];
+    }
+    if (verified) *verified = YES;
+
+    NSString *variantPrefix = [plmn stringByAppendingString:@"_"];
+    NSString *gidPrefix = [plmn stringByAppendingString:@"_GID1-"];
+    NSString *simGID = CSTrimmedGID(gid1 ?: @"");
+    NSMutableArray<NSString *> *variants = [NSMutableArray array];
+    NSString *best = nil;
+    NSUInteger bestLength = 0;
+    for (NSString *name in [index.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        if (![name hasPrefix:variantPrefix]) continue;
+        [variants addObject:name];
+        if (![name hasPrefix:gidPrefix]) continue;
+        NSString *entryGID = CSTrimmedGID([name substringFromIndex:gidPrefix.length]);
+        if (entryGID.length > bestLength && [simGID hasPrefix:entryGID]) {
+            best = name;
+            bestLength = entryGID.length;
+        }
+    }
+    if (best) return @[CSMakeCandidate(index[best])];
+
+    NSMutableArray<CSDefaultCandidate *> *result = [NSMutableArray array];
+    if (index[plmn]) [result addObject:CSMakeCandidate(index[plmn])];
+    for (NSString *name in variants) {
+        if (![[result valueForKey:@"path"] containsObject:index[name]]) [result addObject:CSMakeCandidate(index[name])];
+    }
     return result;
 }
 

@@ -268,7 +268,7 @@ private final class SwitchPaneTableViewController: UITableViewController {
         case .slot:
             return showsUseDataSlotRow ? 3 : 2
         case .target:
-            return CarrierTarget.allCases.count
+            return CarrierTarget.allCases.count + 1
         case .permissions:
             return 2
         case .checklist:
@@ -399,13 +399,32 @@ private final class SwitchPaneTableViewController: UITableViewController {
                 return cell
             }
 
+        case .target where indexPath.row == CarrierTarget.allCases.count:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "ActionTextCell", for: indexPath)
+            cell.backgroundColor = .secondarySystemGroupedBackground
+            cell.accessoryView = nil
+            cell.accessoryType = store.customTargetPath == nil ? .disclosureIndicator : .checkmark
+            var config = cell.defaultContentConfiguration()
+            config.text = L10n.tr("picker.more")
+            config.textProperties.color = .systemBlue
+            config.textProperties.font = SimLinkFont.preferred(.body, weight: .medium)
+            if let path = store.customTargetPath {
+                let selected = store.selectedDescriptor
+                config.secondaryText = "\(selected.fullName) · \((path as NSString).lastPathComponent)"
+                config.secondaryTextProperties.color = .secondaryLabel
+            }
+            cell.contentConfiguration = config
+            cell.accessibilityIdentifier = "target-more"
+            cell.accessibilityTraits = store.customTargetPath == nil ? [.button] : [.button, .selected]
+            return cell
+
         case .target:
             let target = CarrierTarget.allCases[indexPath.row]
             let cell = tableView.dequeueReusableCell(withIdentifier: TargetOptionCell.reuseID, for: indexPath) as! TargetOptionCell
             let currentTarget = CarrierTarget.from(path: store.status?.linkTarget)
             cell.configure(
                 target: target,
-                isSelected: store.selectedTarget == target,
+                isSelected: store.customTargetPath == nil && store.selectedTarget == target,
                 isCurrentActive: currentTarget == target
             )
             return cell
@@ -515,6 +534,11 @@ private final class SwitchPaneTableViewController: UITableViewController {
                 Haptics.selection()
                 store.selectSlot(detected)
             }
+        case .target where indexPath.row == CarrierTarget.allCases.count:
+            let picker = CarrierPickerViewController(currentPath: store.customTargetPath) { [weak self] path, _ in
+                self?.store.selectCustomTarget(path: path)
+            }
+            present(UINavigationController(rootViewController: picker), animated: true)
         case .target:
             let target = CarrierTarget.allCases[indexPath.row]
             Haptics.selection()

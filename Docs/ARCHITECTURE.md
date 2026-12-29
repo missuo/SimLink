@@ -40,7 +40,7 @@ Writes happen only after explicit user confirmation while `BundleLinks` is writa
 2. Engine verifies file identity before renaming the live link to a unique backup name.
 3. Creates a staged symlink, atomically renames into place, and reads it back to verify.
 4. Any failure triggers bounded rollback and reports rollback outcome.
-5. After verified switch/restore, older automatic backups for that slot are pruned; manual backups are never automatically removed.
+5. After verified switch/restore, older automatic backups for that slot are pruned; manual backups are never automatically removed. The link iOS had set is kept separately as `.carrierswitch.original-*` until a newer system-set link replaces it.
 6. Locking to `0555` probes chmod reversibility first to avoid stranding `hotd0g`-only devices.
 
 ## ProMotion 120Hz & Visual Restraint

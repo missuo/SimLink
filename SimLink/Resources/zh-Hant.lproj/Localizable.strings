@@ -125,7 +125,7 @@
 "backups.section.slot" = "SIM 卡槽";
 "backups.section.list" = "歷史備份（%d）";
 "backups.section.cleanup" = "批次清理";
-"backups.footer.info" = "只顯示 %@ 的 %@ 備份。自動備份每卡只保留最新一份，手動備份不會被自動清理。刪除備份不影響目前配置；還原時目前配置會另存為新備份。重新開機後生效。";
+"backups.footer.info" = "只顯示 %@ 的 %@ 備份。自動備份每卡只保留最新一份；原始備份（系統原來的連結）和手動備份不會因後續切換被清理。備份屬於當時那張 SIM，換卡後請用「還原目前 SIM 的預設配置」。刪除備份不影響目前配置；還原時目前配置會另存為新備份。重新開機後生效。";
 "backups.badge.latest" = "最新備份";
 "backups.badge.automatic" = "自動備份";
 "backups.badge.manual" = "手動備份";
@@ -324,3 +324,33 @@
 "engine.warn.delete_relock_failed" = "還原目錄權限失敗，BundleLinks 目前未鎖定：%@";
 "engine.success.deleted_all" = "已刪除 %lu 份備份";
 "engine.error.deleted_partial" = "已刪除 %lu 份備份，%lu 份未能刪除";
+
+/* Restore default for the current SIM */
+"backups.badge.original" = "原始備份";
+"default.button" = "還原目前 SIM 的預設配置";
+"default.footer" = "依卡槽裡現在這張 SIM 尋找系統內建的配置，不使用備份。換過電信業者後請用這個。完成後 BundleLinks 保持可寫，方便系統在下次換卡時更新。";
+"default.code.title" = "輸入電信業者代碼";
+"default.code.message" = "iOS 沒有提供 %@ 的電信業者代碼。請輸入這張 SIM 的 MCC+MNC（5 或 6 位數字），例如英國 giffgaff / O2 是 23410。";
+"default.code.not_found" = "系統裡沒有 %@ 對應的配置，未做修改。請檢查代碼後重試。";
+"default.code.invalid" = "代碼必須是 5 或 6 位數字（MCC+MNC）。";
+"default.code.find" = "尋找";
+"default.other_code" = "輸入其他代碼";
+"default.already.title" = "已經是預設配置";
+"default.already.message" = "目前連結已指向：\n%@";
+"default.confirm.title" = "還原預設配置？";
+"default.confirm.message" = "%@ 的 %@ 將改為系統內建的 %@ 配置。目前連結會先備份，BundleLinks 會保持可寫。重新開機後生效。";
+"default.confirm.choose" = "這個代碼由多家電信業者共用，請選擇你的業者；不確定就選第一項（主網路）。";
+"default.confirm.unverified" = "目前權限無法確認該配置是否存在。如果重新開機後沒有訊號，請回到這裡還原備份。";
+"summary.default.title" = "已還原預設配置";
+"summary.default.message" = "%@ 的 %@ 已指向 %@。重新開機後生效。";
+"alert.default_failed" = "還原預設配置失敗";
+
+/* Carrier picker */
+"picker.title" = "選擇電信業者";
+"picker.search" = "搜尋名稱、地區或代碼";
+"picker.common" = "常用電信業者";
+"picker.system" = "本機全部配置（%d）";
+"picker.loading" = "正在讀取…";
+"picker.unreadable" = "目前權限無法讀取系統配置目錄，只能顯示常用電信業者；切換前也無法確認它們是否存在。";
+"picker.more" = "更多電信業者…";
+"picker.from_list" = "從列表選擇";

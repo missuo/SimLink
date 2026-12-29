@@ -125,7 +125,7 @@
 "backups.section.slot" = "SIM 卡槽";
 "backups.section.list" = "历史备份（%d）";
 "backups.section.cleanup" = "批量清理";
-"backups.footer.info" = "只显示 %@ 的 %@ 备份。自动备份每卡只保留最新一份，手工备份不会被自动清理。删除备份不影响当前配置；恢复时当前配置会另存为新备份。重启 iPhone 后生效。";
+"backups.footer.info" = "只显示 %@ 的 %@ 备份。自动备份每卡只保留最新一份；原始备份（系统原来的链接）和手工备份不会因后续切换被清理。备份属于当时那张 SIM，换卡后请用「恢复当前 SIM 的默认配置」。删除备份不影响当前配置；恢复时当前配置会另存为新备份。重启 iPhone 后生效。";
 "backups.badge.latest" = "最新备份";
 "backups.badge.automatic" = "自动备份";
 "backups.badge.manual" = "手工备份";
@@ -324,3 +324,33 @@
 "engine.warn.delete_relock_failed" = "恢复目录权限失败，BundleLinks 目前没有锁定：%@";
 "engine.success.deleted_all" = "已删除 %lu 份备份";
 "engine.error.deleted_partial" = "已删除 %lu 份备份，%lu 份未能删除";
+
+/* Restore default for the current SIM */
+"backups.badge.original" = "原始备份";
+"default.button" = "恢复当前 SIM 的默认配置";
+"default.footer" = "按卡槽里现在这张 SIM 查找系统自带的配置，不使用备份。换过运营商后请用这个。完成后 BundleLinks 保持可写，方便系统在下次换卡时更新。";
+"default.code.title" = "输入运营商代码";
+"default.code.message" = "iOS 没有提供 %@ 的运营商代码。请输入这张 SIM 的 MCC+MNC（5 或 6 位数字），例如英国 giffgaff / O2 是 23410。";
+"default.code.not_found" = "系统里没有 %@ 对应的配置，未做修改。请检查代码后重试。";
+"default.code.invalid" = "代码必须是 5 或 6 位数字（MCC+MNC）。";
+"default.code.find" = "查找";
+"default.other_code" = "输入其他代码";
+"default.already.title" = "已经是默认配置";
+"default.already.message" = "当前链接已指向：\n%@";
+"default.confirm.title" = "恢复默认配置？";
+"default.confirm.message" = "%@ 的 %@ 将改为系统自带的 %@ 配置。当前链接会先备份，BundleLinks 会保持可写。重启 iPhone 后生效。";
+"default.confirm.choose" = "这个代码由多家运营商共用，请选择你的运营商；不确定就选第一项（主网络）。";
+"default.confirm.unverified" = "当前权限无法确认该配置是否存在。如果重启后没有信号，请回到这里恢复备份。";
+"summary.default.title" = "已恢复默认配置";
+"summary.default.message" = "%@ 的 %@ 已指向 %@。重启 iPhone 后生效。";
+"alert.default_failed" = "恢复默认配置失败";
+
+/* Carrier picker */
+"picker.title" = "选择运营商";
+"picker.search" = "搜索名称、地区或代码";
+"picker.common" = "常用运营商";
+"picker.system" = "本机全部配置（%d）";
+"picker.loading" = "正在读取…";
+"picker.unreadable" = "当前权限无法读取系统配置目录，只能显示常用运营商；切换前也无法确认它们是否存在。";
+"picker.more" = "更多运营商…";
+"picker.from_list" = "从列表选择";

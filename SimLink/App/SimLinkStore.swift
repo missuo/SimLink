@@ -149,6 +149,9 @@ struct CarrierDescriptor: Equatable {
         case "NonPublicNetwork.bundle":
             return from(target: .nonPublic)
         default:
+            if let preset = CarrierPreset.named(name) {
+                return CarrierDescriptor(shortName: preset.name, fullName: preset.name, code: name, isKnown: true)
+            }
             let display = name.isEmpty ? L10n.tr("carrier.unknown.short") : name
             return CarrierDescriptor(
                 shortName: display,
@@ -185,6 +188,7 @@ struct OperationSummary: Equatable {
     enum Kind: Equatable {
         case switched
         case restored
+        case defaultRestored
     }
 
     let id = UUID()
@@ -199,6 +203,16 @@ struct OperationSummary: Equatable {
     let directoryModeAfter: String
 }
 
+/// What the UI has to do next to put the current SIM's own bundle back.
+enum DefaultRestoreStep {
+    /// iOS did not reveal the SIM's code; the user has to enter it.
+    case needsCode
+    case notFound(code: String)
+    case alreadyActive(CSDefaultCandidate)
+    /// More than one candidate means the user has to choose.
+    case choose(code: String, candidates: [CSDefaultCandidate], verified: Bool)
+}
+
 enum SimLinkTab: Int {
     case switchCarrier = 0
     case backups = 1
@@ -209,8 +223,10 @@ private enum DefaultsKey {
     static let backupRecords = "carrierswitch.backupRecords.v2"
     static let legacyBackupRecord = "carrierswitch.backupRecord.v1"
     static let selectedTarget = "carrierswitch.selectedTarget.v1"
+    static let customTargetPath = "carrierswitch.customTargetPath.v1"
     static let selectedSlot = "carrierswitch.selectedSlot.v1"
     static let lockAfterSwitch = "carrierswitch.lockAfterSwitch.v1"
+    static let writtenTargets = "carrierswitch.writtenTargets.v1"
 }
 
 final class SimLinkStore {
@@ -228,6 +244,8 @@ final class SimLinkStore {
     private(set) var autoDetectionMessage = L10n.tr("switch.autodetect.detecting")
     private(set) var autoDetectionDetail = ""
     private(set) var selectedTarget: CarrierTarget = .nonPublic
+    /// A bundle picked from the full list. Overrides selectedTarget when set.
+    private(set) var customTargetPath: String?
     private(set) var acceptsSlot = false
     private(set) var acceptsDataLine = false
     private(set) var acceptsRestart = false
@@ -253,6 +271,10 @@ final class SimLinkStore {
     private var statusBySlot: [Int: CSWorkspaceStatus] = [:]
     private var slotWasManuallySelected = false
     private var writeGeneration = 0
+    /// Per link name, the non-default target SimLink wrote last. Empty after a
+    /// default or original link was put back. A live link that differs from this
+    /// was set by the system, so it is worth keeping as the original.
+    private var writtenTargets: [String: String] = [:]
     private var lastAlert: AlertNotice?
 
     private static let backupDateFormatter: DateFormatter = {
@@ -276,12 +298,14 @@ final class SimLinkStore {
                let target = CarrierTarget(rawValue: savedTarget) {
                 selectedTarget = target
             }
+            customTargetPath = defaults.string(forKey: DefaultsKey.customTargetPath)
             if let savedSlot = CarrierSlot(rawValue: defaults.integer(forKey: DefaultsKey.selectedSlot)) {
                 selectedSlot = savedSlot
             }
             if defaults.object(forKey: DefaultsKey.lockAfterSwitch) != nil {
                 lockAfterSwitch = defaults.bool(forKey: DefaultsKey.lockAfterSwitch)
             }
+            writtenTargets = defaults.dictionary(forKey: DefaultsKey.writtenTargets) as? [String: String] ?? [:]
             if let data = defaults.data(forKey: DefaultsKey.backupRecords),
                let records = try? JSONDecoder().decode([BackupRecord].self, from: data) {
                 backupRecords = records
@@ -357,7 +381,11 @@ final class SimLinkStore {
     }
 
     var selectedDescriptor: CarrierDescriptor {
-        CarrierDescriptor.from(target: selectedTarget)
+        customTargetPath.map { CarrierDescriptor.describe($0) } ?? CarrierDescriptor.from(target: selectedTarget)
+    }
+
+    private var selectedPaths: [String] {
+        customTargetPath.map { [$0] } ?? selectedTarget.candidatePaths
     }
 
     func descriptor(for slot: CarrierSlot) -> CarrierDescriptor {
@@ -367,7 +395,7 @@ final class SimLinkStore {
     var isCurrentTargetSelected: Bool {
         guard let current = status?.linkTarget else { return false }
         let normalized = current.hasSuffix("/") ? String(current.dropLast()) : current
-        return selectedTarget.candidatePaths.contains(normalized)
+        return selectedPaths.contains(normalized)
     }
 
     var prerequisitesMet: Bool {
@@ -397,6 +425,23 @@ final class SimLinkStore {
         backupRecords.first(where: { $0.slot == selectedSlot.rawValue })
     }
 
+    var canRestoreDefault: Bool {
+        guard let status else { return false }
+        return status.accessReady && status.linkKind == .symbolicLink && !isWorking && !isRefreshing
+    }
+
+    private var isLiveLinkOriginal: Bool {
+        guard let live = status?.linkTarget else { return false }
+        if let written = writtenTargets[selectedSlot.linkName] { return live != written }
+        // Never switched by this version: earlier backups mean SimLink made the link.
+        return !backups.contains(where: { $0.automatic })
+    }
+
+    private func recordWrittenTarget(_ target: String, slot: CarrierSlot) {
+        writtenTargets[slot.linkName] = target
+        if !isDemoMode { defaults.set(writtenTargets, forKey: DefaultsKey.writtenTargets) }
+    }
+
     var activeBackup: CSBackupItem? {
         guard let record = backupRecord else { return nil }
         return backups.first(where: { $0.name == record.name })
@@ -422,7 +467,7 @@ final class SimLinkStore {
         if isCurrentTargetSelected { return L10n.tr("switch.button.already_active") }
         if isDirectoryLocked { return L10n.tr("switch.button.unlock_first") }
         if !prerequisitesMet { return L10n.tr("switch.button.complete_checklist") }
-        return L10n.tr("switch.button.ready", selectedTarget.shortName)
+        return L10n.tr("switch.button.ready", selectedDescriptor.shortName)
     }
 
     var accessBannerTitle: String {
@@ -725,11 +770,20 @@ final class SimLinkStore {
     }
 
     func selectTarget(_ target: CarrierTarget) {
-        guard selectedTarget != target else { return }
+        guard selectedTarget != target || customTargetPath != nil else { return }
         selectedTarget = target
+        customTargetPath = nil
         if !isDemoMode {
+            defaults.removeObject(forKey: DefaultsKey.customTargetPath)
             defaults.set(target.rawValue, forKey: DefaultsKey.selectedTarget)
         }
+        notifyObservers()
+    }
+
+    func selectCustomTarget(path: String) {
+        guard customTargetPath != path else { return }
+        customTargetPath = path
+        if !isDemoMode { defaults.set(path, forKey: DefaultsKey.customTargetPath) }
         notifyObservers()
     }
 
@@ -804,29 +858,42 @@ final class SimLinkStore {
 
     func performSwitch() {
         guard canSwitch else { return }
-        let target = selectedTarget
+        let paths = selectedPaths
         let slot = selectedSlot
         let backup = nextBackupName(slot: slot)
         #if DEBUG
         if isDemoMode {
-            simulateSwitch(to: target, backupName: backup)
+            simulateSwitch(to: paths[0], backupName: backup, kind: .switched)
             return
         }
         #endif
+        writeLink(candidates: paths, backup: backup, slot: slot,
+                  lock: lockAfterSwitch, kind: .switched)
+    }
 
-        let lock = lockAfterSwitch
+    private func writeLink(candidates: [String], backup: String, slot: CarrierSlot,
+                           lock: Bool, kind: OperationSummary.Kind) {
+        // A locked folder would stop iOS from updating the link for the next SIM.
+        let unlockFirst = kind == .defaultRestored && isDirectoryLocked
         isWorking = true
         writeGeneration += 1
         notifyObservers()
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = CSSwitchLinkToCandidates(
-                self?.directory ?? CSCarrierBundleLinksPath,
-                slot.linkName,
-                target.candidatePaths,
-                backup,
-                lock
-            )
+            let path = self?.directory ?? CSCarrierBundleLinksPath
+            let result: CSOperationResult
+            let unlock = unlockFirst ? CSSetBundleLinksLocked(path, false, slot.linkName) : nil
+            if let unlock, !unlock.ok {
+                unlock.temporaryUnlockFailed = true
+                result = unlock
+            } else {
+                result = CSSwitchLinkToCandidates(path, slot.linkName, candidates, backup, lock)
+                if unlockFirst, !result.ok {
+                    let relock = CSSetBundleLinksLocked(path, true, slot.linkName)
+                    if !relock.ok { result.warnings += [relock.message] }
+                    result.status = relock.status ?? result.status
+                }
+            }
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.isWorking = false
@@ -843,14 +910,16 @@ final class SimLinkStore {
                         )
                         self.replaceBackupRecord(record)
                     }
+                    self.recordWrittenTarget(kind == .switched ? result.resultingTarget ?? "" : "", slot: slot)
                     Haptics.success()
                     self.notifyObservers()
-                    self.emitSummary(self.summary(from: result, kind: .switched, slot: slot))
+                    self.emitSummary(self.summary(from: result, kind: kind, slot: slot))
                     self.refresh()
                 } else {
                     Haptics.error()
                     self.notifyObservers()
-                    self.emitAlert(title: L10n.tr("alert.switch_failed"), message: self.failureMessage(from: result))
+                    let title = kind == .switched ? L10n.tr("alert.switch_failed") : L10n.tr("alert.default_failed")
+                    self.emitAlert(title: title, message: self.failureMessage(from: result))
                     self.persistDiagnostics()
                     self.refresh()
                 }
@@ -863,7 +932,8 @@ final class SimLinkStore {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd-HHmmss"
         let suffix = String(UUID().uuidString.prefix(6))
-        return "\(slot.linkName).carrierswitch-\(formatter.string(from: Date()))-\(suffix).bak"
+        let prefix = isLiveLinkOriginal ? CSOriginalBackupPrefix(slot.linkName) : "\(slot.linkName).carrierswitch-"
+        return "\(prefix)\(formatter.string(from: Date()))-\(suffix).bak"
     }
 
     private func replaceBackupRecord(_ record: BackupRecord) {
@@ -876,6 +946,68 @@ final class SimLinkStore {
         if !isDemoMode, let data = try? JSONEncoder().encode(backupRecords) {
             defaults.set(data, forKey: DefaultsKey.backupRecords)
         }
+    }
+
+    // MARK: - Restoring the Current SIM's Default
+
+    /// Looks up the built-in bundle for the SIM now in the selected slot. Backups
+    /// are not used: they may belong to a SIM that is no longer inserted.
+    func prepareDefaultRestore(code: String? = nil, completion: @escaping (DefaultRestoreStep) -> Void) {
+        guard canRestoreDefault else { return }
+        let slot = selectedSlot
+        let liveTarget = status?.linkTarget
+        #if DEBUG
+        if isDemoMode {
+            guard let code else { completion(.needsCode); return }
+            let candidate = CSDefaultCandidate()
+            candidate.path = "\(CSSystemCarrierBundlesPath)/\(code)"
+            completion(.choose(code: code, candidates: [candidate], verified: true))
+            return
+        }
+        #endif
+        isWorking = true
+        notifyObservers()
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let sim = code == nil ? CSReadSIMIdentity(slot.rawValue) : nil
+            let step: DefaultRestoreStep
+            if let plmn = code ?? sim?["plmn"] {
+                var verified = ObjCBool(false)
+                let candidates = CSDefaultCandidates(CSSystemCarrierBundlesPath, plmn, sim?["gid1"], &verified)
+                if candidates.isEmpty {
+                    step = .notFound(code: plmn)
+                } else if candidates.count == 1, candidates[0].path == liveTarget {
+                    step = .alreadyActive(candidates[0])
+                } else {
+                    step = .choose(code: plmn, candidates: candidates, verified: verified.boolValue)
+                }
+            } else {
+                step = .needsCode
+            }
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isWorking = false
+                self.notifyObservers()
+                completion(step)
+            }
+        }
+    }
+
+    func restoreDefault(_ candidate: CSDefaultCandidate) {
+        guard canRestoreDefault else { return }
+        if candidate.path == status?.linkTarget {
+            emitAlert(title: L10n.tr("default.already.title"), message: L10n.tr("default.already.message", candidate.path))
+            return
+        }
+        let slot = selectedSlot
+        let backup = nextBackupName(slot: slot)
+        #if DEBUG
+        if isDemoMode {
+            simulateSwitch(to: candidate.path, backupName: backup, kind: .defaultRestored)
+            return
+        }
+        #endif
+        writeLink(candidates: [candidate.path], backup: backup, slot: slot, lock: false, kind: .defaultRestored)
     }
 
     // MARK: - Restoring
@@ -891,6 +1023,7 @@ final class SimLinkStore {
         guard let item = backups.first(where: { $0.name == name }), !isWorking else { return }
         let slot = selectedSlot
         let mode = restoreModeForBackup(named: name)
+        let currentIsOriginal = isLiveLinkOriginal
         #if DEBUG
         if isDemoMode {
             simulateRestore(name: name, target: item.target)
@@ -903,11 +1036,12 @@ final class SimLinkStore {
         notifyObservers()
 
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = CSRestoreBackup(
+            let result = CSRestoreBackupKeepingOriginal(
                 self?.directory ?? CSCarrierBundleLinksPath,
                 slot.linkName,
                 name,
-                mode
+                mode,
+                currentIsOriginal
             )
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -924,6 +1058,7 @@ final class SimLinkStore {
                             slot: slot.rawValue
                         ))
                     }
+                    self.recordWrittenTarget(item.original ? "" : result.resultingTarget ?? "", slot: slot)
                     Haptics.success()
                     self.notifyObservers()
                     self.emitSummary(self.summary(from: result, kind: .restored, slot: slot))
@@ -1236,6 +1371,9 @@ final class SimLinkStore {
         case .restored:
             title = L10n.tr("summary.restored.title")
             message = L10n.tr("summary.restored.message", slot.title, slot.linkName)
+        case .defaultRestored:
+            title = L10n.tr("summary.default.title")
+            message = L10n.tr("summary.default.message", slot.title, slot.linkName, after.fullName)
         }
         return OperationSummary(
             kind: kind,
@@ -1402,7 +1540,7 @@ final class SimLinkStore {
         if let status { self.status = status }
     }
 
-    private func simulateSwitch(to target: CarrierTarget, backupName: String) {
+    private func simulateSwitch(to target: String, backupName: String, kind: OperationSummary.Kind) {
         let slot = selectedSlot
         let oldTarget = status?.linkTarget ?? ""
         isWorking = true
@@ -1413,13 +1551,19 @@ final class SimLinkStore {
             let item = CSBackupItem()
             item.name = backupName
             item.target = oldTarget
-            item.automatic = true
-            status.backups = [item]
-            status.linkTarget = target.candidatePaths[0]
+            item.original = backupName.hasPrefix(CSOriginalBackupPrefix(slot.linkName))
+            item.automatic = !item.original
+            status.backups = [item] + status.backups.filter { !$0.automatic && !(item.original && $0.original) }
+            status.linkTarget = target
             status.linkTargetExists = true
             status.linkTargetIsDirectory = true
             status.linkKind = .symbolicLink
-            if self.lockAfterSwitch { self.mutateDemoMode(0o555) }
+            if kind == .defaultRestored {
+                self.mutateDemoMode(0o755)
+            } else if self.lockAfterSwitch {
+                self.mutateDemoMode(0o555)
+            }
+            self.recordWrittenTarget(kind == .switched ? target : "", slot: slot)
             self.status = status
             self.statusBySlot[slot.rawValue] = status
             self.isWorking = false
@@ -1431,13 +1575,14 @@ final class SimLinkStore {
                 slot: slot.rawValue
             ))
             let before = CarrierDescriptor.describe(oldTarget)
-            let after = CarrierDescriptor.from(target: target)
+            let after = CarrierDescriptor.describe(target)
+            let key = kind == .switched ? "summary.switched" : "summary.default"
             Haptics.success()
             self.notifyObservers()
             self.emitSummary(OperationSummary(
-                kind: .switched,
-                title: L10n.tr("summary.switched.title"),
-                message: L10n.tr("summary.switched.message", slot.title, slot.linkName, after.fullName),
+                kind: kind,
+                title: L10n.tr("\(key).title"),
+                message: L10n.tr("\(key).message", slot.title, slot.linkName, after.fullName),
                 before: "\(before.fullName) · \(before.code)",
                 after: "\(after.fullName) · \(after.code)",
                 backupName: backupName,
@@ -1486,7 +1631,7 @@ final class SimLinkStore {
             replaced.name = "\(slot.linkName).carrierswitch.replaced-demo.bak"
             replaced.target = oldTarget
             replaced.automatic = true
-            status.backups = [replaced]
+            status.backups = [replaced] + status.backups.filter { !$0.automatic && $0.name != name }
             self.mutateDemoMode(0o755)
             self.status = status
             self.statusBySlot[slot.rawValue] = status

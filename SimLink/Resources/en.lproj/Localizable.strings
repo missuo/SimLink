@@ -125,7 +125,7 @@
 "backups.section.slot" = "SIM Slot";
 "backups.section.list" = "Saved Backups (%d)";
 "backups.section.cleanup" = "Cleanup";
-"backups.footer.info" = "Showing backups for %@ (%@). Only the latest automatic backup is kept per slot; manual backups are never removed automatically. Restoring keeps the current link as a new backup. Restart iPhone to apply.";
+"backups.footer.info" = "Showing backups for %@ (%@). Only the latest automatic backup is kept per slot. The original backup (the link iOS had set) and manual backups are not removed by later switches. A backup belongs to the SIM used at the time; after changing SIMs, use Restore Default for Current SIM. Restoring keeps the current link as a new backup. Restart iPhone to apply.";
 "backups.badge.latest" = "Latest";
 "backups.badge.automatic" = "Auto";
 "backups.badge.manual" = "Manual";
@@ -324,3 +324,33 @@
 "engine.warn.delete_relock_failed" = "Failed to restore directory lock; BundleLinks remains unlocked: %@";
 "engine.success.deleted_all" = "Deleted %lu backup(s)";
 "engine.error.deleted_partial" = "Deleted %lu backup(s), %lu failed";
+
+/* Restore default for the current SIM */
+"backups.badge.original" = "Original";
+"default.button" = "Restore Default for Current SIM";
+"default.footer" = "Finds the built-in bundle for the SIM now in this slot, without using backups. Use this after changing carriers. BundleLinks stays writable so iOS can update it when you change SIMs again.";
+"default.code.title" = "Enter Carrier Code";
+"default.code.message" = "iOS did not provide the carrier code for %@. Enter this SIM's MCC+MNC (5 or 6 digits), for example 23410 for giffgaff / O2 UK.";
+"default.code.not_found" = "There is no built-in bundle for %@. Nothing was changed. Check the code and try again.";
+"default.code.invalid" = "The code must be 5 or 6 digits (MCC+MNC).";
+"default.code.find" = "Find";
+"default.other_code" = "Enter Another Code";
+"default.already.title" = "Already Using the Default";
+"default.already.message" = "The current link already points to:\n%@";
+"default.confirm.title" = "Restore Default?";
+"default.confirm.message" = "%@ (%@) will use the built-in %@ bundle. The current link is backed up first, and BundleLinks stays writable. Restart iPhone to apply.";
+"default.confirm.choose" = "Several carriers share this code. Choose yours, or the first one (the host network) if unsure.";
+"default.confirm.unverified" = "SimLink could not check that this bundle exists. If you have no service after restarting, come back here and restore the backup.";
+"summary.default.title" = "Default Restored";
+"summary.default.message" = "%@ (%@) now points to %@. Restart iPhone to apply.";
+"alert.default_failed" = "Could Not Restore Default";
+
+/* Carrier picker */
+"picker.title" = "Choose Carrier";
+"picker.search" = "Name, region, or code";
+"picker.common" = "Common Carriers";
+"picker.system" = "All Bundles on This iPhone (%d)";
+"picker.loading" = "Loading…";
+"picker.unreadable" = "SimLink cannot read the system bundle folder, so only common carriers are shown and it cannot check that they exist.";
+"picker.more" = "More Carriers…";
+"picker.from_list" = "Choose from List";

@@ -33,7 +33,7 @@ A simple native iOS tool to switch a SIM slot's carrier bundle symlink (`Carrier
 - **Clean 3-tab interface:** Switch, Backups, and Diagnostics each have their own screen, with full searchable access logs.
 - **Clear runtime status:** Shows the actual active access mode (`worse_query`, `hotd0g`, `Direct / TrollStore`, or `Unavailable`).
 - **Auto-update + LCSign handoff:** Automatically checks GitHub Releases and hands off `SimLink-unsigned.ipa` (with SHA-256 verification) to LCSign via `loadcontroller://import`.
-- **Safe by default:** Automatically backs up the current symlink before switching, verifies the new link, rolls back on errors, and keeps one automatic backup per slot (manual backups are never touched).
+- **Safe by default:** Automatically backs up the current symlink before switching, verifies the new link, rolls back on errors, and keeps one automatic backup per slot plus the original link (manual backups are never touched).
 - **Multilingual:** Follows system language with English, Simplified Chinese, and Traditional Chinese.
 - **Drop-in upgrade:** Keeps `com.aaron.carrierswitch` Bundle ID and existing backup naming for smooth upgrades from CarrierSwitch.
 
@@ -63,7 +63,7 @@ Download the latest unsigned / ad-hoc arm64 packages from [GitHub Releases](http
 4. Check the 3 confirmations, tap **Backup & Switch**, and confirm.
 5. **Restart your iPhone** for the new carrier bundle to take effect.
 
-To revert at any time, open the **Backups** tab, tap **Restore**, and restart your iPhone.
+To revert at any time, open the **Backups** tab, tap **Restore**, and restart your iPhone. If you have changed SIMs since the backup was made, use **Restore Default for Current SIM** instead.
 
 ## Build From Source
 

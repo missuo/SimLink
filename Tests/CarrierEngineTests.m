@@ -572,6 +572,92 @@ static void CSTestDeleteBackups(void)
     CSRemoveWorkspace(w);
 }
 
+static void CSTestOriginalBackupSurvivesSwitches(void)
+{
+    CSTestWorkspace w = CSCreateWorkspace(@"original");
+    CSMakeSymlink(w.original, CSLinkPath(w));
+    NSString *prefix = CSOriginalBackupPrefix(CSCarrier1LinkName);
+    NSString *first = [prefix stringByAppendingString:@"1.bak"];
+    NSString *newer = [prefix stringByAppendingString:@"2.bak"];
+    NSString *autoOne = @"Carrier1Bundle.bundle.carrierswitch-1.bak";
+    NSString *autoTwo = @"Carrier1Bundle.bundle.carrierswitch-2.bak";
+
+    CHECK(CSSwitchLink(w.links, CSCarrier1LinkName, w.cmcc, first, YES).ok, "original: first switch");
+    CHECK(CSSwitchLink(w.links, CSCarrier1LinkName, w.nonPublic, autoOne, YES).ok, "original: second switch");
+    CSOperationResult *third = CSSwitchLink(w.links, CSCarrier1LinkName, w.cmcc, autoTwo, NO);
+    CHECK(third.ok, "original: third switch");
+    CHECK([[NSSet setWithArray:CSBackupNames(w, CSCarrier1LinkName)] isEqualToSet:([NSSet setWithArray:@[first, autoTwo]])],
+          "original: kept while older automatic backups are pruned");
+    for (CSBackupItem *item in third.status.backups) {
+        BOOL isOriginal = [item.name isEqualToString:first];
+        CHECK(item.original == isOriginal && item.automatic == !isOriginal, "original: flags");
+    }
+
+    // A new SIM's system link becomes the original and replaces the stale one.
+    CHECK(CSSwitchLink(w.links, CSCarrier1LinkName, w.nonPublic, newer, NO).ok, "original: newer original");
+    CHECK([CSBackupNames(w, CSCarrier1LinkName) isEqualToArray:@[newer]], "original: newer one replaces the old");
+
+    // Restoring something else over an original link keeps that link as original.
+    NSString *manual = @"Carrier1Bundle.bundle.bak";
+    chmod(w.links.fileSystemRepresentation, 0755);
+    CHECK(CSMakeSymlink(w.original, [w.links stringByAppendingPathComponent:manual]), "original: manual backup made");
+    CSOperationResult *restored = CSRestoreBackupKeepingOriginal(w.links, CSCarrier1LinkName, manual, 0755, YES);
+    CHECK(restored.ok && [restored.savedCurrentAs hasPrefix:prefix], "original: restore saves live link as original");
+    CHECK([CSBackupNames(w, CSCarrier1LinkName) isEqualToArray:@[restored.savedCurrentAs ?: @""]],
+          "original: exactly one original remains");
+    CSRemoveWorkspace(w);
+}
+
+static void CSTestDefaultCandidates(void)
+{
+    NSString *root = CSNewTestRoot(@"defaults");
+    for (NSString *name in @[@"O2_UK.bundle", @"giffgaff_uk.bundle", @"Other_uk.bundle"]) {
+        CSMakeDirectory([root stringByAppendingPathComponent:name]);
+    }
+    CSMakeSymlink(@"O2_UK.bundle", [root stringByAppendingPathComponent:@"23410"]);
+    CSMakeSymlink(@"giffgaff_uk.bundle", [root stringByAppendingPathComponent:@"23410_GID1-67FFFF"]);
+    CSMakeSymlink(@"Other_uk.bundle", [root stringByAppendingPathComponent:@"23410_GID1-0AFF"]);
+    CSMakeSymlink(@"Other_uk.bundle", [root stringByAppendingPathComponent:@"234100"]);
+
+    NSArray<NSString *> *listed = CSListCarrierBundles(root);
+    CHECK(listed.count == 7 && [listed.firstObject hasSuffix:@".bundle"] && [listed.lastObject hasPrefix:@"234"],
+          "defaults: folder listing puts named bundles first");
+    CHECK(!CSListCarrierBundles([root stringByAppendingPathComponent:@"none"]), "defaults: unreadable listing is nil");
+
+    BOOL verified = NO;
+    NSArray<CSDefaultCandidate *> *all = CSDefaultCandidates(root, @"23410", nil, &verified);
+    CHECK(verified && all.count == 3, "defaults: host network and MVNO entries offered, 234100 excluded");
+    CHECK([all.firstObject.path.lastPathComponent isEqualToString:@"23410"] &&
+          [all.firstObject.bundleName isEqualToString:@"O2_UK.bundle"], "defaults: host network first");
+    NSArray<CSDefaultCandidate *> *matched = CSDefaultCandidates(root, @"23410", @"67ffffffff", &verified);
+    CHECK(matched.count == 1 && [matched.firstObject.bundleName isEqualToString:@"giffgaff_uk.bundle"],
+          "defaults: GID1 picks the MVNO");
+    CHECK(CSDefaultCandidates(root, @"23410", @"FFFF", NULL).count == 3, "defaults: blank GID1 is not a match");
+    CHECK(CSDefaultCandidates(root, @"52505", nil, &verified).count == 0 && verified, "defaults: unknown carrier");
+    for (NSString *bad in @[@"", @"2341", @"2341000", @"../46", @"23a10"]) {
+        CHECK(CSDefaultCandidates(root, bad, nil, NULL).count == 0, "defaults: invalid code rejected");
+    }
+    NSArray<CSDefaultCandidate *> *hidden = CSDefaultCandidates([root stringByAppendingPathComponent:@"none"], @"23410", nil, &verified);
+    CHECK(hidden.count == 1 && !verified, "defaults: unreadable folder gives an unverified path");
+    [NSFileManager.defaultManager removeItemAtPath:root error:nil];
+
+    // Layout without numeric entries: matched through SupportedSIMs.
+    root = CSNewTestRoot(@"named");
+    NSDictionary *sims = @{@"O2_UK.bundle": @[@"23410"], @"giffgaff_uk.bundle": @[@"23410_GID1-67FFFF"]};
+    for (NSString *name in sims) {
+        NSString *path = [root stringByAppendingPathComponent:name];
+        CSMakeDirectory(path);
+        [@{@"SupportedSIMs": sims[name]} writeToFile:[path stringByAppendingPathComponent:@"carrier.plist"] atomically:NO];
+    }
+    CSMakeDirectory([root stringByAppendingPathComponent:@"NoPlist.bundle"]);
+    all = CSDefaultCandidates(root, @"23410", nil, &verified);
+    CHECK(verified && all.count == 2 && [all.firstObject.path hasSuffix:@"/O2_UK.bundle"], "named: found by SupportedSIMs");
+    matched = CSDefaultCandidates(root, @"23410", @"67", NULL);
+    CHECK(matched.count == 1 && [matched.firstObject.path hasSuffix:@"/giffgaff_uk.bundle"], "named: GID1 picks the MVNO");
+    CHECK(CSDefaultCandidates(root, @"52505", nil, NULL).count == 0, "named: unknown carrier");
+    [NSFileManager.defaultManager removeItemAtPath:root error:nil];
+}
+
 int main(void)
 {
     @autoreleasepool {
@@ -589,6 +675,8 @@ int main(void)
         CSTestManualLockToggle();
         CSTestOnlyNewestAutomaticBackupIsKept();
         CSTestDeleteBackups();
+        CSTestOriginalBackupSurvivesSwitches();
+        CSTestDefaultCandidates();
     }
     if (failures) {
         fprintf(stderr, "\n%d of %d checks failed\n", failures, checks);

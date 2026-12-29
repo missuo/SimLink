@@ -12,6 +12,7 @@ FOUNDATION_EXPORT NSString * const CSCMHKNamedBundlePath;
 FOUNDATION_EXPORT NSString * const CSCTMBundlePath;
 FOUNDATION_EXPORT NSString * const CSCTMNamedBundlePath;
 FOUNDATION_EXPORT NSString * const CSNonPublicBundlePath;
+FOUNDATION_EXPORT NSString * const CSSystemCarrierBundlesPath;
 
 typedef NS_ENUM(NSInteger, CSLinkKind) {
     CSLinkKindMissing = 0,
@@ -33,8 +34,18 @@ typedef NS_ENUM(NSInteger, CSAccessMode) {
 @property (nonatomic, copy) NSString *target;
 /// YES for names this app generates, NO for backups made by hand.
 @property (nonatomic, assign) BOOL automatic;
+/// YES for the link the system had set before SimLink changed it. Never pruned
+/// by later switches; only a newer original replaces it.
+@property (nonatomic, assign) BOOL original;
 /// When the link got its backup name (the inode change time).
 @property (nonatomic, assign) time_t savedAt;
+@end
+
+/// A built-in bundle that may be the default for a SIM.
+@interface CSDefaultCandidate : NSObject
+@property (nonatomic, copy) NSString *path;
+/// The named bundle a numeric entry links to, when it can be read.
+@property (nonatomic, copy, nullable) NSString *bundleName;
 @end
 
 @interface CSWorkspaceStatus : NSObject
@@ -113,6 +124,36 @@ FOUNDATION_EXPORT CSOperationResult *CSRestoreBackup(NSString *directoryPath,
                                                      NSString *backupName,
                                                      unsigned int restoreDirectoryMode);
 
+/// Same as CSRestoreBackup. With currentIsOriginal the link being replaced is
+/// kept as the slot's original backup instead of an automatic one.
+FOUNDATION_EXPORT CSOperationResult *CSRestoreBackupKeepingOriginal(NSString *directoryPath,
+                                                                    NSString *linkName,
+                                                                    NSString *backupName,
+                                                                    unsigned int restoreDirectoryMode,
+                                                                    BOOL currentIsOriginal);
+
+/// Backup names with this prefix are treated as the slot's original backup.
+FOUNDATION_EXPORT NSString *CSOriginalBackupPrefix(NSString *linkName);
+
+/// Finds the built-in bundles for a SIM's home MCC+MNC (5 or 6 digits). MVNOs
+/// share the host network's code and are told apart by entries such as
+/// "23410_GID1-67FFFF". A matching gid1 gives exactly one result; otherwise every
+/// possible entry is returned for the user to choose from. verified is NO when
+/// the folder is not readable and the path could not be checked.
+FOUNDATION_EXPORT NSArray<CSDefaultCandidate *> *CSDefaultCandidates(NSString *bundlesDirectory,
+                                                                    NSString *plmn,
+                                                                    NSString *_Nullable gid1,
+                                                                    BOOL *_Nullable verified);
+
+/// Names in the built-in bundle folder, named bundles first, then numeric
+/// entries. nil when the folder is not readable.
+FOUNDATION_EXPORT NSArray<NSString *> *_Nullable CSListCarrierBundles(NSString *bundlesDirectory);
+
+/// Maps SIM entries such as "23410" to bundle paths. Uses the folder's numeric
+/// entries, or each bundle's SupportedSIMs on iOS versions without them. nil
+/// when the folder is not readable.
+FOUNDATION_EXPORT NSDictionary<NSString *, NSString *> *_Nullable CSCarrierBundleIndex(NSString *bundlesDirectory);
+
 /// Deletes the named backup symlinks of one slot, automatic or hand-made. The
 /// carrier bundles they point to are never touched. Nothing is deleted when a
 /// name is not a listed backup, or when the live link is missing or not a
@@ -128,5 +169,9 @@ FOUNDATION_EXPORT NSString *CSDisplayNameForTarget(NSString *_Nullable target);
 /// Asks the private CoreTelephony subscription API for the SIM slot currently
 /// providing cellular data. Keys: slot (1/2, or 0 when unknown), source, detail.
 FOUNDATION_EXPORT NSDictionary<NSString *, id> *CSDetectActiveDataSlot(void);
+
+/// Home MCC+MNC (key plmn) and, when available, gid1 of the SIM now in the slot.
+/// nil when iOS does not let this app read it, which is common when sideloaded.
+FOUNDATION_EXPORT NSDictionary<NSString *, NSString *> *_Nullable CSReadSIMIdentity(NSInteger slot);
 
 NS_ASSUME_NONNULL_END

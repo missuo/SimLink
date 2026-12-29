@@ -772,7 +772,14 @@ final class BackupItemCell: UITableViewCell {
     ) {
         titleLabel.text = descriptor.fullName
 
-        if isLatestRecord {
+        if item.original {
+            badgeLabel.applyStyle(
+                text: L10n.tr("backups.badge.original"),
+                textColor: .systemGreen,
+                backgroundColor: UIColor.systemGreen.withAlphaComponent(0.10)
+            )
+            badgeLabel.isHidden = false
+        } else if isLatestRecord {
             badgeLabel.applyStyle(
                 text: L10n.tr("backups.badge.latest"),
                 textColor: .systemBlue,

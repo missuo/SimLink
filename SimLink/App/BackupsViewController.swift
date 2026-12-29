@@ -49,6 +49,9 @@ final class BackupsViewController: DuoAdaptiveSplitViewController {
             pane.onConfirmCleanup = { [weak self] in
                 self?.confirmCleanUpOldBackups()
             }
+            pane.onRestoreDefault = { [weak self] in
+                self?.startDefaultRestore()
+            }
         }
 
         registerScrollViews(primary: primaryPane.tableView, secondary: secondaryPane.tableView)
@@ -92,6 +95,93 @@ final class BackupsViewController: DuoAdaptiveSplitViewController {
     @objc private func handleRefresh() {
         Haptics.light()
         store.refresh()
+    }
+
+    // MARK: - Restore Default
+
+    private func startDefaultRestore(code: String? = nil) {
+        store.prepareDefaultRestore(code: code) { [weak self] step in
+            guard let self else { return }
+            switch step {
+            case .needsCode:
+                self.askForCarrierCode(message: L10n.tr("default.code.message", self.store.selectedSlot.title))
+            case .notFound(let code):
+                self.askForCarrierCode(message: L10n.tr("default.code.not_found", code))
+            case .alreadyActive(let candidate):
+                let alert = UIAlertController(
+                    title: L10n.tr("default.already.title"),
+                    message: L10n.tr("default.already.message", candidate.path),
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: L10n.tr("default.other_code"), style: .default) { [weak self] _ in
+                    self?.askForCarrierCode()
+                })
+                alert.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+                self.present(alert, animated: true)
+            case .choose(let code, let candidates, let verified):
+                self.confirmDefault(code: code, candidates: candidates, verified: verified)
+            }
+        }
+    }
+
+    private func askForCarrierCode(message: String? = nil) {
+        let alert = UIAlertController(
+            title: L10n.tr("default.code.title"),
+            message: message ?? L10n.tr("default.code.message", store.selectedSlot.title),
+            preferredStyle: .alert
+        )
+        alert.addTextField { field in
+            field.placeholder = "23410"
+            field.keyboardType = .asciiCapableNumberPad
+            field.accessibilityIdentifier = "carrier-code-field"
+        }
+        alert.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+        alert.addAction(UIAlertAction(title: L10n.tr("default.code.find"), style: .default) { [weak self, weak alert] _ in
+            let code = (alert?.textFields?.first?.text ?? "").filter { $0.isASCII && $0.isNumber }
+            guard code.count == 5 || code.count == 6 else {
+                self?.askForCarrierCode(message: L10n.tr("default.code.invalid"))
+                return
+            }
+            self?.startDefaultRestore(code: code)
+        })
+        alert.addAction(UIAlertAction(title: L10n.tr("picker.from_list"), style: .default) { [weak self] _ in
+            let picker = CarrierPickerViewController(currentPath: nil) { [weak self] path, verified in
+                let candidate = CSDefaultCandidate()
+                candidate.path = path
+                self?.confirmDefault(code: (path as NSString).lastPathComponent, candidates: [candidate], verified: verified)
+            }
+            self?.present(UINavigationController(rootViewController: picker), animated: true)
+        })
+        present(alert, animated: true)
+    }
+
+    private func confirmDefault(code: String, candidates: [CSDefaultCandidate], verified: Bool) {
+        let slot = store.selectedSlot
+        var message = L10n.tr("default.confirm.message", slot.title, slot.linkName, code)
+        if candidates.count == 1 {
+            message += "\n\n" + candidates[0].path
+        } else {
+            message += "\n\n" + L10n.tr("default.confirm.choose")
+        }
+        if !verified { message += "\n\n" + L10n.tr("default.confirm.unverified") }
+        let alert = UIAlertController(
+            title: L10n.tr("default.confirm.title"),
+            message: message,
+            preferredStyle: .alert
+        )
+        for candidate in candidates {
+            let entry = (candidate.path as NSString).lastPathComponent
+            let name = candidate.bundleName.map { "\($0) (\(entry))" } ?? entry
+            let title = candidates.count == 1 ? L10n.tr("common.restore") : name
+            alert.addAction(UIAlertAction(title: title, style: .default) { [weak self] _ in
+                self?.store.restoreDefault(candidate)
+            })
+        }
+        alert.addAction(UIAlertAction(title: L10n.tr("default.other_code"), style: .default) { [weak self] _ in
+            self?.askForCarrierCode()
+        })
+        alert.addAction(UIAlertAction(title: L10n.tr("common.cancel"), style: .cancel))
+        present(alert, animated: true)
     }
 
     // MARK: - Confirmation Alerts
@@ -168,6 +258,7 @@ private final class BackupsPaneTableViewController: UITableViewController {
     private enum Section {
         case slot
         case slotSummary
+        case restoreDefault
         case cleanup
         case backup(index: Int)
         case empty
@@ -180,6 +271,7 @@ private final class BackupsPaneTableViewController: UITableViewController {
     var onConfirmRestore: ((CSBackupItem) -> Void)?
     var onConfirmDelete: ((CSBackupItem) -> Void)?
     var onConfirmCleanup: (() -> Void)?
+    var onRestoreDefault: (() -> Void)?
 
     init(store: SimLinkStore, mode: PaneMode) {
         self.store = store
@@ -236,6 +328,7 @@ private final class BackupsPaneTableViewController: UITableViewController {
         switch mode {
         case .all:
             next.append(.slot)
+            next.append(.restoreDefault)
             if store.backups.isEmpty {
                 next.append(.empty)
             } else {
@@ -249,6 +342,7 @@ private final class BackupsPaneTableViewController: UITableViewController {
         case .slotAndCleanup:
             next.append(.slot)
             next.append(.slotSummary)
+            next.append(.restoreDefault)
             if !store.oldAutomaticBackups.isEmpty {
                 next.append(.cleanup)
             }
@@ -281,7 +375,7 @@ private final class BackupsPaneTableViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         switch activeSections[section] {
-        case .slot, .cleanup, .backup, .empty:
+        case .slot, .restoreDefault, .cleanup, .backup, .empty:
             return 1
         case .slotSummary:
             return 3
@@ -298,13 +392,15 @@ private final class BackupsPaneTableViewController: UITableViewController {
             return L10n.tr("backups.section.cleanup")
         case .backup(let index):
             return index == 0 ? L10n.tr("backups.section.list", store.backups.count) : nil
-        case .empty:
+        case .restoreDefault, .empty:
             return nil
         }
     }
 
     override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
         switch activeSections[section] {
+        case .restoreDefault:
+            return L10n.tr("default.footer")
         case .slotSummary:
             return L10n.tr("backups.footer.info", store.selectedSlot.title, store.selectedSlot.linkName)
         case .backup(let index) where mode == .all && index == store.backups.count - 1:
@@ -369,6 +465,21 @@ private final class BackupsPaneTableViewController: UITableViewController {
             }
             return cell
 
+        case .restoreDefault:
+            let cell = tableView.dequeueReusableCell(withIdentifier: "CleanupCell", for: indexPath)
+            let color: UIColor = store.canRestoreDefault ? .systemBlue : .secondaryLabel
+            cell.backgroundColor = .secondarySystemGroupedBackground
+            var config = cell.defaultContentConfiguration()
+            config.text = L10n.tr("default.button")
+            config.textProperties.color = color
+            config.textProperties.font = SimLinkFont.preferred(.subheadline, weight: .semibold)
+            config.image = UIImage(systemName: "simcard")
+            config.imageProperties.tintColor = color
+            cell.contentConfiguration = config
+            cell.accessibilityIdentifier = "restore-default-button"
+            cell.accessibilityTraits = store.canRestoreDefault ? [.button] : [.button, .notEnabled]
+            return cell
+
         case .cleanup:
             let cell = tableView.dequeueReusableCell(withIdentifier: "CleanupCell", for: indexPath)
             cell.backgroundColor = .secondarySystemGroupedBackground
@@ -424,6 +535,8 @@ private final class BackupsPaneTableViewController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         if case .cleanup = activeSections[indexPath.section], !store.isWorking {
             onConfirmCleanup?()
+        } else if case .restoreDefault = activeSections[indexPath.section], store.canRestoreDefault {
+            onRestoreDefault?()
         }
     }
 

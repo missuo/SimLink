@@ -75,7 +75,7 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["CMHK · 45412"].exists)
 
         app.buttons["summary-done-button"].tap()
-        XCTAssertTrue(app.buttons["switch-button"].waitForExistence(timeout: 3))
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
         XCTAssertTrue(app.buttons["switch-button"].label.contains("当前已是此配置"))
     }
 
@@ -174,6 +174,48 @@ final class SimLinkUITests: XCTestCase {
 
         XCTAssertTrue(app.staticTexts["已恢复备份"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.staticTexts["CMHK · 45412"].exists)
+        app.buttons["summary-done-button"].tap()
+    }
+
+    func testPickMoreCarriers() {
+        let app = launchApp(arguments: ["--demo-ready"])
+        let more = app.cells["target-more"]
+        XCTAssertTrue(scrollUntilHittable(more, in: app))
+        more.tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        search.tap()
+        search.typeText("giffgaff")
+        let carrier = app.cells["carrier-23410"].firstMatch
+        XCTAssertTrue(carrier.waitForExistence(timeout: 3))
+        carrier.tap()
+
+        let button = app.buttons["switch-button"]
+        XCTAssertTrue(scrollUntilHittable(button, in: app))
+        XCTAssertEqual(button.label, "备份并切换到 O2 / giffgaff")
+        button.tap()
+        app.alerts["确认切换？"].buttons["备份并切换"].tap()
+        XCTAssertTrue(app.staticTexts["O2 / giffgaff · 23410"].waitForExistence(timeout: 6))
+    }
+
+    func testRestoreDefaultForCurrentSIM() {
+        let app = launchApp(arguments: ["--demo-ready", "--demo-with-backup"])
+        tapTab("tab-backups", in: app)
+        let button = app.cells["restore-default-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 4))
+        button.tap()
+
+        let codeAlert = app.alerts["输入运营商代码"]
+        XCTAssertTrue(codeAlert.waitForExistence(timeout: 3))
+        codeAlert.textFields.firstMatch.typeText("23410")
+        codeAlert.buttons["查找"].tap()
+
+        let confirm = app.alerts["恢复默认配置？"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        confirm.buttons["恢复"].tap()
+
+        XCTAssertTrue(app.staticTexts["已恢复默认配置"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts["0755"].exists)
         app.buttons["summary-done-button"].tap()
     }
 
