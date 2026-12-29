@@ -98,10 +98,10 @@ private final class DuoSplitHostView: UIView {
 }
 
 /// Reusable UIKit container that presents a single unified pane in compact
-/// width (regular iPhone, iPhone Duo outer display, Split View half) and
-/// flat portrait, and automatically splits into two fold-aware panes when
-/// regular-width horizontal space is available (inner landscape, Book pose)
-/// or when an active horizontal fold divides the screen (Tabletop pose).
+/// width (regular iPhone, iPhone Duo outer display, Split View half), and
+/// automatically splits into two fold-aware panes when regular-width
+/// horizontal space is available (inner display flat or Book pose) or when
+/// an active horizontal fold divides the screen (Tabletop pose).
 class DuoAdaptiveSplitViewController: UIViewController {
     let primaryViewController: UIViewController
     let secondaryViewController: UIViewController
@@ -239,12 +239,13 @@ class DuoAdaptiveSplitViewController: UIViewController {
                 }
             }
 
-            // Flat inner landscape: align the two-column split with the inactive fold
+            // Flat inner display: align the two-column split with the inactive vertical fold
             // when both halves comfortably fit, so nothing shifts when the user bends the device.
             if traitCollection.horizontalSizeClass == .regular,
                safe.width >= 660,
-               safe.width > safe.height,
-               let inactive = divisions.first(where: { !$0.isActive }) {
+               let inactive = divisions.first(where: {
+                   !$0.isActive && ($0.frame.isEmpty || $0.frame.height >= $0.frame.width)
+               }) {
                 let foldMidX = inactive.frame.isEmpty ? safe.midX : inactive.frame.midX
                 let halfGap = max(0, inactive.frame.width * 0.5)
                 let minX = max(safe.minX, foldMidX - halfGap)
@@ -258,10 +259,9 @@ class DuoAdaptiveSplitViewController: UIViewController {
         }
         #endif
 
-        // 2. General regular-width landscape adaptation (inner display flat, iPad, resizable window).
+        // 2. General regular-width adaptation (inner display flat, iPad, resizable window).
         if traitCollection.horizontalSizeClass == .regular,
-           safe.width >= 660,
-           safe.width > safe.height {
+           safe.width >= 660 {
             let midX = safe.midX
             if (midX - safe.minX) >= minHorizontalPaneWidth,
                (safe.maxX - midX) >= minHorizontalPaneWidth {

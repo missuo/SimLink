@@ -11,17 +11,45 @@ permissions:
 jobs:
   host-tests:
     name: Host engine tests
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
+      - name: Select Xcode 27.1+
+        run: |
+          for candidate in \
+            /Applications/Xcode_27.3.app \
+            /Applications/Xcode_27.2.app \
+            /Applications/Xcode_27.1.app \
+            /Applications/Xcode.app; do
+            if [[ -d "$candidate" ]]; then
+              sudo xcode-select -s "$candidate/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Run host tests
         run: bash Scripts/test_host.sh
 
   build-ipa:
     name: Build arm64 IPAs
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
+      - name: Select Xcode 27.1+
+        run: |
+          for candidate in \
+            /Applications/Xcode_27.3.app \
+            /Applications/Xcode_27.2.app \
+            /Applications/Xcode_27.1.app \
+            /Applications/Xcode.app; do
+            if [[ -d "$candidate" ]]; then
+              sudo xcode-select -s "$candidate/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Install XcodeGen
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"

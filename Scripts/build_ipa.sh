@@ -134,12 +134,15 @@ done
 
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
 build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")
+sdk_name=$(/usr/libexec/PlistBuddy -c 'Print :DTSDKName' "$APP/Info.plist" 2>/dev/null || echo "unknown")
+xcode_build=$(/usr/libexec/PlistBuddy -c 'Print :DTXcodeBuild' "$APP/Info.plist" 2>/dev/null || echo "unknown")
 {
     echo "SimLink $version ($build)"
     echo "Bundle ID: com.aaron.carrierswitch"
     echo "Built: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     echo "Minimum iOS: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
     echo "Architecture: arm64"
+    echo "SDK: $sdk_name (Xcode $xcode_build)"
     echo
     echo "SimLink.ipa: App Group (worse_query first, hotd0g fallback; ad-hoc signed)"
     echo "SimLink-hotd0g-only.ipa: no App Group (hotd0g only; ad-hoc signed)"
