@@ -111,8 +111,8 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["CTM · 45501"].exists)
 
         app.buttons["summary-done-button"].tap()
-        XCTAssertTrue(app.buttons["switch-button"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.buttons["switch-button"].label.contains("当前已是此配置"))
+        XCTAssertTrue(scrollUntilHittable(switchButton, in: app))
+        XCTAssertTrue(switchButton.label.contains("当前已是此配置"))
     }
 
     func testAutoDetectsCurrentDataCard() {
@@ -183,7 +183,13 @@ final class SimLinkUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(more, in: app))
         more.tap()
         let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 4))
+        if !search.waitForExistence(timeout: 4) {
+            // iPhone Duo collapses the search field into a button in the vertical side bar.
+            let searchButton = app.buttons["搜索"]
+            XCTAssertTrue(searchButton.waitForExistence(timeout: 2), "missing search field and search button")
+            searchButton.tap()
+            XCTAssertTrue(search.waitForExistence(timeout: 4))
+        }
         search.tap()
         search.typeText("giffgaff")
         let carrier = app.cells["carrier-23410"].firstMatch
